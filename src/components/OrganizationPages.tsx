@@ -427,19 +427,21 @@ export const ContactPage: React.FC<
                 </div>
               </a>
 
-              <div className="p-3.5 rounded-xl bg-cyan-500/[0.07] border border-cyan-500/25 flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
-                  <Phone className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Phone
+              {BRAND_INFO.phone && (
+                <div className="p-3.5 rounded-xl bg-cyan-500/[0.07] border border-cyan-500/25 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                    <Phone className="w-4 h-4" />
                   </div>
-                  <div className="text-xs sm:text-sm font-mono font-semibold text-slate-950 dark:text-white">
-                    {BRAND_INFO.phone}
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Phone
+                    </div>
+                    <div className="text-xs sm:text-sm font-mono font-semibold text-slate-950 dark:text-white">
+                      {BRAND_INFO.phone}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               <div className="p-3.5 rounded-xl bg-violet-500/[0.07] border border-violet-500/25 flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
