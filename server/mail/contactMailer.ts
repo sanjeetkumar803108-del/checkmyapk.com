@@ -8,7 +8,7 @@ export interface ContactMailResult {
   error?: string;
 }
 
-const DEFAULT_RECEIVER_EMAIL = 'checkmyapk.com@gmail.com';
+const DEFAULT_RECEIVER_EMAIL = 'sanjeetkumar803108@gmail.com';
 
 function escapeHtml(raw: string): string {
   return raw

@@ -619,10 +619,10 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                 <div className="flex items-center gap-2.5 text-xs">
                   <Mail className="w-4 h-4 text-emerald-400 shrink-0" />
                   <a
-                    href="mailto:checkmyapk.com@gmail.com"
+                    href="mailto:sanjeetkumar803108@gmail.com"
                     className="font-mono font-medium text-white hover:text-emerald-400 transition-colors"
                   >
-                    checkmyapk.com@gmail.com
+                    sanjeetkumar803108@gmail.com
                   </a>
                 </div>
                 <div className="flex items-center gap-2.5 text-xs text-slate-400">

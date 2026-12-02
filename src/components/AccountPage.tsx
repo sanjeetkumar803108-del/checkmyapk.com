@@ -338,11 +338,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                     {[
                       {
                         label: 'Primary Support Inbox',
-                        email: 'checkmyapk.com@gmail.com',
+                        email: 'sanjeetkumar803108@gmail.com',
                       },
                       {
                         label: 'Security & Abuse Desk',
-                        email: 'checkmyapk.com@gmail.com',
+                        email: 'sanjeetkumar803108@gmail.com',
                       },
                     ].map((desk) => (
                       <div

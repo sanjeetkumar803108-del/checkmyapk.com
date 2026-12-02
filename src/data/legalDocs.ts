@@ -43,7 +43,7 @@ export const PRIVACY_POLICY_DOC: LegalDocument = {
     },
     {
       title: '6. Data Control, Token Rotation & Account Deletion',
-      body: 'You may export reports (PDF, JSON, Markdown) locally, rotate your personal Workspace API token inside Account Settings at any time, or request complete account deletion by contacting checkmyapk.com@gmail.com.',
+      body: 'You may export reports (PDF, JSON, Markdown) locally, rotate your personal Workspace API token inside Account Settings at any time, or request complete account deletion by contacting sanjeetkumar803108@gmail.com.',
     },
   ],
 };
@@ -77,7 +77,7 @@ export const TERMS_OF_SERVICE_DOC: LegalDocument = {
     },
     {
       title: '6. Limitation of Liability & Contact',
-      body: 'To the maximum extent permitted by law, CheckMyAPK.com is not liable for indirect damages, downtime, or target misconfigurations arising from scan results or remediation changes applied without engineer review. Legal and abuse notices may be sent to checkmyapk.com@gmail.com.',
+      body: 'To the maximum extent permitted by law, CheckMyAPK.com is not liable for indirect damages, downtime, or target misconfigurations arising from scan results or remediation changes applied without engineer review. Legal and abuse notices may be sent to sanjeetkumar803108@gmail.com.',
     },
   ],
 };
@@ -111,7 +111,7 @@ export const REFUND_POLICY_DOC: LegalDocument = {
     },
     {
       title: '6. How to Request a Refund or Billing Help',
-      body: 'Email checkmyapk.com@gmail.com from your registered account address with your Payment/Invoice ID and a short summary of the issue. Billing and refund requests are reviewed by our support desk within 24 hours.',
+      body: 'Email sanjeetkumar803108@gmail.com from your registered account address with your Payment/Invoice ID and a short summary of the issue. Billing and refund requests are reviewed by our support desk within 24 hours.',
     },
   ],
 };

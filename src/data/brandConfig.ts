@@ -19,10 +19,10 @@ export const BRAND_INFO = {
   aboutSummary:
     'HelpYou AI is an independent developer brand based in India. We build AI-powered mobile apps and tools that make everyday tasks easier. CheckMyAPK is one of our products.',
   developerName: 'Sumit Kumar',
-  location: 'Silao, Bihar, India',
-  email: 'checkmyapk.com@gmail.com',
+  location: 'Silao, Nalanda, Bihar, India',
+  email: 'sanjeetkumar803108@gmail.com',
   phone: '',
-  address: 'Silao, Bihar, India',
+  address: 'Silao, Nalanda, Bihar, India',
   replyTime: 'We reply within 2-3 working days.',
   privacyLastUpdated: 'December 2, 2026',
 } as const;
@@ -41,7 +41,7 @@ export const OUR_APPS: AppShowcaseItem[] = [
   },
   {
     id: 'ap-prep',
-    name: 'AP Prep',
+    name: 'AI Prep for AP Exams & Notes',
     tagline: 'AI Exam Prep, Unit Notes & 1v1 Quiz Battles',
     description:
       'Ace Advanced Placement exams with AI tutoring, structured unit notes, instant problem scanning, FRQ rubric grading, AP Trap Radar, and live 1v1 quiz battles.',
@@ -51,11 +51,11 @@ export const OUR_APPS: AppShowcaseItem[] = [
   },
   {
     id: 'helpyou-ai',
-    name: 'HelpYou AI Assistant',
-    tagline: 'Everyday AI Productivity Companion',
+    name: 'HelpYou AI: Study Assistant',
+    tagline: 'Everyday AI Study & Productivity Companion',
     description:
-      'Smart mobile assistant built to simplify daily writing, quick research, and task organization. Designed for fast, clean, and privacy-respecting everyday use.',
-    category: 'Productivity & AI',
+      'Smart AI study assistant built to simplify daily learning, quick research, and task organization. Designed for fast, clean, and privacy-respecting everyday use.',
+    category: 'Education & Productivity',
     status: 'coming-soon',
     accent: 'cyan',
   },
@@ -144,7 +144,7 @@ export const PRIVACY_POLICY_SECTIONS: PrivacySectionItem[] = [
     summary: 'You are in full control of your personal information:',
     points: [
       'You can request access, correction, or complete deletion of your account and associated data at any time.',
-      'To delete your data, send an email with your registered account email to checkmyapk.com@gmail.com with the subject "Data Deletion Request".',
+      'To delete your data, send an email with your registered account email to sanjeetkumar803108@gmail.com with the subject "Data Deletion Request".',
       'Verified deletion requests are processed within 7 working days, and all stored account records are permanently erased.',
     ],
   },
@@ -154,10 +154,10 @@ export const PRIVACY_POLICY_SECTIONS: PrivacySectionItem[] = [
     badge: 'Contact',
     accent: 'sky',
     summary:
-      'If you have any questions about this Privacy Policy, our data practices, or your rights under applicable privacy laws, contact us directly:',
+      'If you have any questions about this Privacy Policy, our data practices across CheckMyAPK, HelpYou AI: Study Assistant, or AI Prep for AP Exams & Notes, contact us directly:',
     points: [
-      'Organization: HelpYou AI (Developer of CheckMyAPK)',
-      'Privacy & Support Email: checkmyapk.com@gmail.com',
+      'Organization: HelpYou AI (Developer: Sumit Kumar)',
+      'Privacy & Support Email: sanjeetkumar803108@gmail.com',
       'Response Time: We reply within 2-3 working days.',
     ],
   },

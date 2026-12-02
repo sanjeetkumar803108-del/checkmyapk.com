@@ -71,7 +71,7 @@ export const ContactUsForm: React.FC<ContactUsFormProps> = ({
       setSentInfo({
         id: data.id || 'received',
         email: email.trim(),
-        to: data.to || 'checkmyapk.com@gmail.com',
+        to: data.to || 'sanjeetkumar803108@gmail.com',
         emailDelivered: Boolean(data.emailDelivered),
       });
       setTopic('');
