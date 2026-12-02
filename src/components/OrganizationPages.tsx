@@ -262,7 +262,7 @@ export const AppsPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePage
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {OUR_APPS.map((app) => {
           const style = ACCENT_STYLES[app.accent];
           return (

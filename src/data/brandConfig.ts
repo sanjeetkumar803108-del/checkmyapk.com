@@ -40,6 +40,16 @@ export const OUR_APPS: AppShowcaseItem[] = [
     accent: 'emerald',
   },
   {
+    id: 'ap-prep',
+    name: 'AP Prep',
+    tagline: 'AI Exam Prep, Unit Notes & 1v1 Quiz Battles',
+    description:
+      'Ace Advanced Placement exams with AI tutoring, structured unit notes, instant problem scanning, FRQ rubric grading, AP Trap Radar, and live 1v1 quiz battles.',
+    category: 'Education · AP Exams',
+    status: 'coming-soon',
+    accent: 'amber',
+  },
+  {
     id: 'helpyou-ai',
     name: 'HelpYou AI Assistant',
     tagline: 'Everyday AI Productivity Companion',
