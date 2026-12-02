@@ -19,10 +19,10 @@ export const BRAND_INFO = {
   aboutSummary:
     'HelpYou AI is an independent developer brand based in India. We build AI-powered mobile apps and tools that make everyday tasks easier. CheckMyAPK is one of our products.',
   developerName: 'Sumit Kumar',
-  location: 'Silao, Nalanda, Bihar, India',
+  location: 'Rajgir, Nalanda, Bihar - 803116, India',
   email: 'sanjeetkumar803108@gmail.com',
-  phone: '',
-  address: 'Silao, Nalanda, Bihar, India',
+  phone: '+91 8539073872',
+  address: 'Thera, Nekpur, Chabbilapur Road, Rajgir, Nalanda, Bihar - 803116, India',
   replyTime: 'We reply within 2-3 working days.',
   privacyLastUpdated: 'December 2, 2026',
 } as const;
