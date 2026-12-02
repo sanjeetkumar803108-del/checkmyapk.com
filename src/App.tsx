@@ -52,6 +52,14 @@ import { AccountPage } from './components/AccountPage';
 import { HomepageSections } from './components/HomepageSections';
 import { PricingPage } from './components/PricingPage';
 import {
+  AboutPage,
+  AppsPage,
+  ContactPage,
+  PrivacyPolicyPage,
+  type BrandPageId,
+} from './components/OrganizationPages';
+import { BRAND_INFO } from './data/brandConfig';
+import {
   LEGAL_DOCS_BY_ID,
   LEGAL_DOC_PATHS,
   resolveLegalDocFromUrl,
@@ -267,8 +275,19 @@ export default function App() {
   const [showLogsModal, setShowLogsModal] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [apiSnippetCopied, setApiSnippetCopied] = useState(false);
+  const resolveBrandPageFromPath = (pathname: string): BrandPageId | null => {
+    const clean = pathname.replace(/\/+$/, '').toLowerCase();
+    if (clean === '/about') return 'about';
+    if (clean === '/apps') return 'apps';
+    if (clean === '/contact') return 'contact';
+    if (clean === '/privacy-policy') return 'privacy-policy';
+    return null;
+  };
+  const [activeBrandPage, setActiveBrandPage] = useState<BrandPageId | null>(() =>
+    typeof window !== 'undefined' ? resolveBrandPageFromPath(window.location.pathname) : null
+  );
   const [showTrustModal, setShowTrustModal] = useState<LegalDocId | 'methodology' | 'api' | null>(() =>
-    typeof window !== 'undefined'
+    typeof window !== 'undefined' && !resolveBrandPageFromPath(window.location.pathname)
       ? resolveLegalDocFromUrl(window.location.pathname, window.location.search)
       : null
   );
@@ -474,9 +493,27 @@ export default function App() {
     fallbackThemeTimersRef.current = [swapTimer, clearTimer];
   };
 
+  const openBrandPage = (page: BrandPageId) => {
+    setShowAccountPage(false);
+    setShowPricingPage(false);
+    setBlogRoute({ open: false, slug: null });
+    setShowTrustModal(null);
+    setMobileNavOpen(false);
+    setError(null);
+    setActiveBrandPage(page);
+    if (typeof window !== 'undefined') {
+      const targetPath = `/${page}`;
+      if (window.location.pathname !== targetPath || window.location.search !== '' || window.location.hash !== '') {
+        window.history.pushState({ page }, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const openBlogPage = (slug: string | null = null) => {
     setShowAccountPage(false);
     setShowPricingPage(false);
+    setActiveBrandPage(null);
     setShowTrustModal(null);
     setMobileNavOpen(false);
     setError(null);
@@ -493,6 +530,7 @@ export default function App() {
   const openPricingPage = () => {
     setShowAccountPage(false);
     setBlogRoute({ open: false, slug: null });
+    setActiveBrandPage(null);
     setShowPricingPage(true);
     setError(null);
     if (typeof window !== 'undefined') {
@@ -524,6 +562,7 @@ export default function App() {
   const openAccountPage = () => {
     setShowPricingPage(false);
     setBlogRoute({ open: false, slug: null });
+    setActiveBrandPage(null);
     setShowAccountPage(true);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -591,11 +630,13 @@ export default function App() {
     const handlePopState = () => {
       if (typeof window === 'undefined') return;
       const isAccount = new URLSearchParams(window.location.search).get('page') === 'account';
-      const nextBlog = isAccount ? { open: false, slug: null } : resolveBlogLocation(window.location.pathname);
+      const nextBrandPage = isAccount ? null : resolveBrandPageFromPath(window.location.pathname);
+      const nextBlog = isAccount || nextBrandPage ? { open: false, slug: null } : resolveBlogLocation(window.location.pathname);
       setShowAccountPage(isAccount);
+      setActiveBrandPage(nextBrandPage);
       setBlogRoute(nextBlog);
-      setShowPricingPage(!isAccount && !nextBlog.open && isPricingLocation(window.location.pathname, window.location.search));
-      setShowTrustModal(resolveLegalDocFromUrl(window.location.pathname, window.location.search));
+      setShowPricingPage(!isAccount && !nextBrandPage && !nextBlog.open && isPricingLocation(window.location.pathname, window.location.search));
+      setShowTrustModal(nextBrandPage ? null : resolveLegalDocFromUrl(window.location.pathname, window.location.search));
     };
     window.addEventListener('popstate', handlePopState);
 
@@ -1021,6 +1062,7 @@ export default function App() {
     setMobileNavOpen(false);
     setShowAccountPage(false);
     setShowPricingPage(false);
+    setActiveBrandPage(null);
     setBlogRoute({ open: false, slug: null });
     setShowTrustModal(null);
     setAuthModalMode(null);
@@ -1043,13 +1085,15 @@ export default function App() {
   const navigateSection = (sectionId: string, preferredMode?: 'apk' | 'web') => {
     setShowAccountPage(false);
     setShowPricingPage(false);
+    setActiveBrandPage(null);
     setBlogRoute({ open: false, slug: null });
     if (typeof window !== 'undefined') {
       const hasAccountParam = new URLSearchParams(window.location.search).get('page') === 'account';
       if (
         hasAccountParam ||
         isPricingLocation(window.location.pathname, window.location.search) ||
-        resolveBlogLocation(window.location.pathname).open
+        resolveBlogLocation(window.location.pathname).open ||
+        resolveBrandPageFromPath(window.location.pathname)
       ) {
         window.history.pushState({}, '', '/');
       }
@@ -1758,24 +1802,24 @@ export default function App() {
                 {
                   id: 'scanner',
                   label: 'Scanner',
-                  active: !showPricingPage && !showAccountPage && !blogRoute.open && showTrustModal !== 'api',
+                  href: '/',
+                  active: !showPricingPage && !showAccountPage && !blogRoute.open && !activeBrandPage && showTrustModal !== 'api',
                   onClick: () => {
                     setMobileNavOpen(false);
                     navigateSection('scanner-command');
                   },
                 },
                 {
-                  id: 'rules',
-                  label: 'Rules',
-                  active: false,
-                  onClick: () => {
-                    setMobileNavOpen(false);
-                    navigateSection('detection-matrix');
-                  },
+                  id: 'apps',
+                  label: 'Apps',
+                  href: '/apps',
+                  active: activeBrandPage === 'apps',
+                  onClick: () => openBrandPage('apps'),
                 },
                 {
                   id: 'pricing',
                   label: 'Pricing',
+                  href: '/pricing',
                   active: showPricingPage,
                   onClick: () => {
                     setMobileNavOpen(false);
@@ -1785,23 +1829,37 @@ export default function App() {
                 {
                   id: 'blog',
                   label: 'Blog',
+                  href: '/blog',
                   active: blogRoute.open,
                   onClick: () => {
                     openBlogPage(null);
                   },
                 },
                 {
-                  id: 'api',
-                  label: 'API',
-                  active: showTrustModal === 'api',
-                  onClick: () => openTrustModal('api'),
+                  id: 'about',
+                  label: 'About',
+                  href: '/about',
+                  active: activeBrandPage === 'about',
+                  onClick: () => openBrandPage('about'),
+                },
+                {
+                  id: 'contact',
+                  label: 'Contact',
+                  href: '/contact',
+                  active: activeBrandPage === 'contact',
+                  onClick: () => openBrandPage('contact'),
                 },
               ].map((item) => (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={item.onClick}
-                  className={`relative h-full inline-flex items-center px-3 text-[13px] tracking-[-0.01em] transition-colors cursor-pointer ${
+                  href={item.href}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      item.onClick();
+                    }
+                  }}
+                  className={`relative h-full inline-flex items-center px-2.5 text-[13px] tracking-[-0.01em] transition-colors cursor-pointer ${
                     item.active
                       ? 'text-white font-semibold'
                       : 'text-slate-400 hover:text-white font-medium'
@@ -1811,10 +1869,10 @@ export default function App() {
                   {item.active && (
                     <span
                       aria-hidden="true"
-                      className="nav-active-rail absolute left-3 right-3 -bottom-px h-[2px] rounded-full bg-white"
+                      className="nav-active-rail absolute left-2.5 right-2.5 -bottom-px h-[2px] rounded-full bg-white"
                     />
                   )}
-                </button>
+                </a>
               ))}
             </nav>
           </div>
@@ -1912,24 +1970,24 @@ export default function App() {
               {
                 id: 'scanner',
                 label: 'Scanner',
-                active: !showPricingPage && !showAccountPage && !blogRoute.open && showTrustModal !== 'api',
+                href: '/',
+                active: !showPricingPage && !showAccountPage && !blogRoute.open && !activeBrandPage && showTrustModal !== 'api',
                 onClick: () => {
                   setMobileNavOpen(false);
                   navigateSection('scanner-command');
                 },
               },
               {
-                id: 'rules',
-                label: 'Rules',
-                active: false,
-                onClick: () => {
-                  setMobileNavOpen(false);
-                  navigateSection('detection-matrix');
-                },
+                id: 'apps',
+                label: 'Our Apps',
+                href: '/apps',
+                active: activeBrandPage === 'apps',
+                onClick: () => openBrandPage('apps'),
               },
               {
                 id: 'pricing',
                 label: 'Pricing',
+                href: '/pricing',
                 active: showPricingPage,
                 onClick: () => {
                   setMobileNavOpen(false);
@@ -1939,30 +1997,51 @@ export default function App() {
               {
                 id: 'blog',
                 label: 'Blog',
+                href: '/blog',
                 active: blogRoute.open,
                 onClick: () => {
                   openBlogPage(null);
                 },
               },
               {
-                id: 'api',
-                label: 'API',
-                active: showTrustModal === 'api',
-                onClick: () => openTrustModal('api'),
+                id: 'about',
+                label: 'About',
+                href: '/about',
+                active: activeBrandPage === 'about',
+                onClick: () => openBrandPage('about'),
+              },
+              {
+                id: 'contact',
+                label: 'Contact',
+                href: '/contact',
+                active: activeBrandPage === 'contact',
+                onClick: () => openBrandPage('contact'),
+              },
+              {
+                id: 'privacy-policy',
+                label: 'Privacy Policy',
+                href: '/privacy-policy',
+                active: activeBrandPage === 'privacy-policy',
+                onClick: () => openBrandPage('privacy-policy'),
               },
             ].map((item) => (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={item.onClick}
-                className={`w-full text-left px-3 py-2 rounded-md text-[13px] transition-colors cursor-pointer ${
+                href={item.href}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    item.onClick();
+                  }
+                }}
+                className={`block w-full text-left px-3 py-2 rounded-md text-[13px] transition-colors cursor-pointer ${
                   item.active
                     ? 'bg-white/[0.08] text-white font-semibold'
                     : 'text-slate-400 hover:text-white hover:bg-white/[0.04] font-medium'
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             ))}
           </div>
         )}
@@ -2038,8 +2117,27 @@ export default function App() {
           />
         )}
 
+        {/* ── Dedicated Organization & Play Console Verification Pages (/about, /apps, /contact, /privacy-policy) ── */}
+        {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'about' && (
+          <AboutPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+        )}
+        {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'apps' && (
+          <AppsPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+        )}
+        {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'contact' && (
+          <ContactPage
+            onBackHome={goHome}
+            onNavigatePage={openBrandPage}
+            defaultName={currentUser?.name || ''}
+            defaultEmail={currentUser?.email || ''}
+          />
+        )}
+        {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'privacy-policy' && (
+          <PrivacyPolicyPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+        )}
+
         {/* ── Hero & Precision Security Workbench (stays mounted during scan to prevent reload flash/scroll jump) ── */}
-        {!showAccountPage && !showPricingPage && !blogRoute.open && !report && (
+        {!showAccountPage && !showPricingPage && !blogRoute.open && !activeBrandPage && !report && (
           <div className="w-full space-y-16 pb-6">
             {/* Full-Viewport Centered Editorial Hero Stage */}
             <section className="min-h-[calc(100vh-112px)] flex flex-col items-center justify-center text-center py-10 sm:py-16 relative">
@@ -2612,7 +2710,7 @@ export default function App() {
         )}
 
         {/* ── 4-Zone Tabbed Pro Executive Report Dashboard ── */}
-        {!showAccountPage && !showPricingPage && !blogRoute.open && report && (
+        {!showAccountPage && !showPricingPage && !blogRoute.open && !activeBrandPage && report && (
           <SecurityReportDashboard
             report={report}
             scoreDelta={scoreDelta}
@@ -2887,29 +2985,64 @@ export default function App() {
       {/* ── Architectural Footer ── */}
       <footer className="py-6 border-t border-white/[0.08] bg-[#070a09]/90 text-xs text-slate-400 relative z-10 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span className="font-display font-semibold text-white tracking-[-0.02em]">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
+            <span className="font-display font-semibold text-white tracking-[-0.02em]">
+              {BRAND_INFO.copyright}
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span className="text-slate-400">
+              {BRAND_INFO.tagline}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-5 text-[12px] font-medium">
             <a
-              href="/"
+              href="/about"
               onClick={(e) => {
                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                   e.preventDefault();
-                  goHome();
+                  openBrandPage('about');
                 }
               }}
-              className="hover:text-emerald-400 transition-colors cursor-pointer"
-            >
-              CheckMyAPK
-            </a>{' '}
-            <span className="font-sans font-normal text-slate-400">· Android APK &amp; Web Security Scanner</span>
-          </span>
-          <div className="flex flex-wrap items-center justify-center gap-5 text-[12px] font-medium">
-            <button
-              type="button"
-              onClick={() => openTrustModal('privacy')}
               className="text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
-              Privacy
-            </button>
+              About
+            </a>
+            <a
+              href="/apps"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  openBrandPage('apps');
+                }
+              }}
+              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              Our Apps
+            </a>
+            <a
+              href="/contact"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  openBrandPage('contact');
+                }
+              }}
+              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              Contact
+            </a>
+            <a
+              href="/privacy-policy"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  openBrandPage('privacy-policy');
+                }
+              }}
+              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              Privacy Policy
+            </a>
             <button
               type="button"
               onClick={() => openTrustModal('terms')}
@@ -2924,21 +3057,6 @@ export default function App() {
             >
               Refund Policy
             </button>
-            <button
-              type="button"
-              onClick={() => openTrustModal('methodology')}
-              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
-            >
-              Methodology
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('contact')}
-              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
-            >
-              Contact
-            </button>
-            <span className="font-mono text-[10px] text-slate-500 hidden lg:inline">OWASP MASVS v2</span>
           </div>
         </div>
       </footer>

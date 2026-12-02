@@ -207,6 +207,30 @@ app.get('/sitemap.xml', (_req, res) => {
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://checkmyapk.com/about</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://checkmyapk.com/apps</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://checkmyapk.com/contact</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://checkmyapk.com/privacy-policy</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://checkmyapk.com/blog</loc>
     <lastmod>${today}</lastmod>
     <changefreq>weekly</changefreq>
@@ -1628,20 +1652,9 @@ async function startServer() {
     app.get('*', (req, res) => {
       try {
         const cleanPath = req.path.replace(/\/+$/, '');
-        if (cleanPath === '/blog' || cleanPath.startsWith('/blog/')) {
-          const slug = cleanPath.startsWith('/blog/') ? cleanPath.slice('/blog/'.length) : null;
-          const post = getBlogPostBySlug(slug);
-          const pageTitle = post
-            ? post.metaTitle
-            : 'Security Blog & Remediation Guides | CheckMyAPK';
-          const pageDesc = post
-            ? post.metaDescription
-            : 'Practical Android APK security, OWASP MASVS v2, HTTP headers, CORS, JWT, and cloud BaaS remediation guides with copy-paste fixes.';
-          const canonicalUrl = post
-            ? `https://checkmyapk.com/blog/${post.slug}`
-            : 'https://checkmyapk.com/blog';
-          const esc = (s: string) =>
-            s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const esc = (s: string) =>
+          s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const applySeoMeta = (pageTitle: string, pageDesc: string, canonicalUrl: string) => {
           let html = fs.readFileSync(distHtmlPath, 'utf8');
           html = html
             .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(pageTitle)}</title>`)
@@ -1654,6 +1667,45 @@ async function startServer() {
             .replace(/(<meta\s+name="twitter:description"\s+content=")[^"]*(")/i, `$1${esc(pageDesc)}$2`);
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           return res.send(html);
+        };
+
+        const STATIC_SEO_ROUTES: Record<string, { title: string; desc: string }> = {
+          '/about': {
+            title: 'About HelpYou AI | CheckMyAPK',
+            desc: 'HelpYou AI is an independent developer brand based in India building simple, useful, and safe AI-powered mobile apps and tools. CheckMyAPK is a product of HelpYou AI.',
+          },
+          '/apps': {
+            title: 'Our Apps — HelpYou AI | CheckMyAPK',
+            desc: 'Explore mobile apps and security tools built by HelpYou AI, including CheckMyAPK and upcoming Android applications.',
+          },
+          '/contact': {
+            title: 'Contact Us — HelpYou AI | CheckMyAPK',
+            desc: 'Official developer and support contact for HelpYou AI and CheckMyAPK. Reach out by email, phone, or support form.',
+          },
+          '/privacy-policy': {
+            title: 'Privacy Policy — HelpYou AI & CheckMyAPK',
+            desc: 'Privacy Policy for HelpYou AI and CheckMyAPK explaining data collection, third-party services, retention, and user data deletion requests.',
+          },
+        };
+
+        if (STATIC_SEO_ROUTES[cleanPath]) {
+          const meta = STATIC_SEO_ROUTES[cleanPath];
+          return applySeoMeta(meta.title, meta.desc, `https://checkmyapk.com${cleanPath}`);
+        }
+
+        if (cleanPath === '/blog' || cleanPath.startsWith('/blog/')) {
+          const slug = cleanPath.startsWith('/blog/') ? cleanPath.slice('/blog/'.length) : null;
+          const post = getBlogPostBySlug(slug);
+          const pageTitle = post
+            ? post.metaTitle
+            : 'Security Blog & Remediation Guides | CheckMyAPK';
+          const pageDesc = post
+            ? post.metaDescription
+            : 'Practical Android APK security, OWASP MASVS v2, HTTP headers, CORS, JWT, and cloud BaaS remediation guides with copy-paste fixes.';
+          const canonicalUrl = post
+            ? `https://checkmyapk.com/blog/${post.slug}`
+            : 'https://checkmyapk.com/blog';
+          return applySeoMeta(pageTitle, pageDesc, canonicalUrl);
         }
       } catch {
         // Fallback to static index.html
