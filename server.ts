@@ -56,6 +56,7 @@ import {
   updateAccountBilling,
   findAccountIdByEmail,
   findAccountIdBySubscriptionId,
+  findAccountIdByPaddleSubscriptionId,
   hasProcessedWebhookEvent,
   markWebhookEventProcessed,
   rotateAccountToken,
@@ -77,6 +78,11 @@ import {
   type BillingCycle,
   type PaidAccountPlan,
 } from './server/billing/dodoPayments.ts';
+import {
+  getPaddleBillingStatus,
+  resolvePlanFromPriceId,
+  unwrapPaddleWebhook,
+} from './server/billing/paddlePayments.ts';
 import {
   getLiveScanStats,
   recordCompletedScan,
@@ -129,12 +135,12 @@ const CSP_DIRECTIVES = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  `script-src 'self' 'unsafe-inline'${IS_PROD ? '' : " 'unsafe-eval'"} https://www.googletagmanager.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  `script-src 'self' 'unsafe-inline'${IS_PROD ? '' : " 'unsafe-eval'"} https://www.googletagmanager.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://cdn.paddle.com https://public.profitwell.com`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.paddle.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  `connect-src 'self'${IS_PROD ? '' : ' ws: wss:'} https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com`,
-  "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://*.web.app",
+  `connect-src 'self'${IS_PROD ? '' : ' ws: wss:'} https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com https://*.paddle.com https://www2.profitwell.com https://retain-api.profitwell.com https://api.profitwell-events.com`,
+  "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://*.web.app https://*.paddle.com",
 ].join('; ');
 
 app.use((req, res, next) => {
@@ -142,7 +148,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 
   const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').toLowerCase().includes('https');
@@ -340,6 +346,122 @@ app.post('/api/webhooks/dodo', express.raw({ type: 'application/json' }), (req, 
     }
     console.warn('[Dodo Webhook] Rejected invalid webhook:', err?.message || err);
     return res.status(400).json({ error: 'Invalid Dodo webhook signature or payload.' });
+  }
+});
+
+
+// Paddle Billing webhook MUST read the raw JSON payload before express.json() parses it,
+// because the Paddle-Signature HMAC is computed over the exact raw bytes.
+app.post('/api/webhooks/paddle', express.raw({ type: 'application/json' }), (req, res) => {
+  try {
+    const rawBody = Buffer.isBuffer(req.body)
+      ? req.body.toString('utf8')
+      : typeof req.body === 'string'
+        ? req.body
+        : '';
+
+    if (!rawBody) {
+      return res.status(400).json({ error: 'Missing raw webhook payload.' });
+    }
+
+    const event = unwrapPaddleWebhook(rawBody, req.header('paddle-signature'));
+    const eventKey = event.event_id ? `paddle:${event.event_id}` : '';
+
+    if (eventKey && hasProcessedWebhookEvent(eventKey)) {
+      return res.json({ received: true, duplicate: true });
+    }
+
+    const data = event.data as Record<string, any>;
+    const customData = (data?.custom_data || {}) as Record<string, unknown>;
+    const metaUserId = typeof customData.userId === 'string' ? customData.userId.trim() : '';
+    const customerId = typeof data?.customer_id === 'string' ? data.customer_id : null;
+    const subscriptionId =
+      event.event_type.startsWith('subscription.') && typeof data?.id === 'string'
+        ? data.id
+        : typeof data?.subscription_id === 'string'
+          ? data.subscription_id
+          : null;
+
+    const updatedUserId =
+      (metaUserId && getAccountById(metaUserId) ? metaUserId : null) ||
+      (subscriptionId ? findAccountIdByPaddleSubscriptionId(subscriptionId) : null);
+
+    // Price ID is the source of truth for plan/cycle; customData is a fallback.
+    const items = Array.isArray(data?.items) ? data.items : [];
+    let resolved: { plan: PaidAccountPlan; billingCycle: BillingCycle } | null = null;
+    for (const item of items) {
+      const priceId = item?.price?.id || item?.price_id;
+      resolved = resolvePlanFromPriceId(typeof priceId === 'string' ? priceId : null);
+      if (resolved) break;
+    }
+    const metaPlan =
+      customData.plan === 'pro' || customData.plan === 'agency' ? customData.plan : null;
+    const metaCycle =
+      customData.billingCycle === 'monthly' || customData.billingCycle === 'annual'
+        ? customData.billingCycle
+        : undefined;
+    const resolvedPlan: PaidAccountPlan | undefined = resolved?.plan || metaPlan || undefined;
+    const resolvedCycle: BillingCycle | undefined = resolved?.billingCycle || metaCycle;
+
+    if (updatedUserId) {
+      const ids = {
+        paddleCustomerId: customerId,
+        paddleSubscriptionId: subscriptionId,
+      };
+      const status = typeof data?.status === 'string' ? data.status : '';
+      const grantActive = () =>
+        updateAccountBilling(updatedUserId, {
+          ...(resolvedPlan ? { plan: resolvedPlan } : {}),
+          billingCycle: resolvedCycle,
+          billingStatus: 'active',
+          ...ids,
+        });
+
+      if (event.event_type === 'transaction.completed') {
+        // Payment collected; grant the purchased plan.
+        if (resolvedPlan) grantActive();
+      } else if (
+        event.event_type === 'subscription.created' ||
+        event.event_type === 'subscription.activated' ||
+        event.event_type === 'subscription.trialing' ||
+        event.event_type === 'subscription.resumed'
+      ) {
+        grantActive();
+      } else if (event.event_type === 'subscription.updated') {
+        // Covers renewals, plan changes, scheduled cancels (status stays
+        // active until the change takes effect) and status changes.
+        if (status === 'active' || status === 'trialing') {
+          grantActive();
+        } else if (status === 'past_due') {
+          updateAccountBilling(updatedUserId, { billingStatus: 'past_due', ...ids });
+        } else if (status === 'paused') {
+          updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'paused', ...ids });
+        } else if (status === 'canceled') {
+          updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'cancelled', ...ids });
+        }
+      } else if (event.event_type === 'subscription.past_due') {
+        // Keep access while Paddle retries payment; just flag the account.
+        updateAccountBilling(updatedUserId, { billingStatus: 'past_due', ...ids });
+      } else if (event.event_type === 'subscription.paused') {
+        updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'paused', ...ids });
+      } else if (event.event_type === 'subscription.canceled') {
+        updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'cancelled', ...ids });
+      }
+    } else {
+      console.warn(`[Paddle Webhook] No account matched for ${event.event_type} (${event.event_id}).`);
+    }
+
+    if (eventKey) {
+      markWebhookEventProcessed(eventKey, { type: event.event_type, userId: updatedUserId });
+    }
+
+    return res.json({ received: true });
+  } catch (err: any) {
+    if (err instanceof BillingConfigError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    console.warn('[Paddle Webhook] Rejected invalid webhook:', err?.message || err);
+    return res.status(400).json({ error: 'Invalid Paddle webhook signature or payload.' });
   }
 });
 
@@ -625,7 +747,7 @@ app.post('/api/auth/plan', (req, res) => {
 
   if (plan !== 'free') {
     return res.status(402).json({
-      error: 'Paid plans require Dodo Payments checkout before activation.',
+      error: 'Paid plans require Paddle checkout before activation.',
       requiresCheckout: true,
       checkoutEndpoint: '/api/billing/checkout',
     });
@@ -636,7 +758,14 @@ app.post('/api/auth/plan', (req, res) => {
 });
 
 app.get('/api/billing/status', (_req, res) => {
-  return res.json(getDodoBillingStatus());
+  const paddle = getPaddleBillingStatus();
+  return res.json({
+    provider: 'paddle',
+    configured: paddle.configured,
+    checkoutConfigured: paddle.checkoutConfigured,
+    paddle,
+    dodo: getDodoBillingStatus(),
+  });
 });
 
 app.post('/api/billing/checkout', async (req, res) => {
