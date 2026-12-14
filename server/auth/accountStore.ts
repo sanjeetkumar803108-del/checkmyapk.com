@@ -29,6 +29,8 @@ export interface StoredAccount {
   billingStatus?: 'active' | 'past_due' | 'on_hold' | 'paused' | 'cancelled' | 'expired' | 'failed';
   dodoCustomerId?: string | null;
   dodoSubscriptionId?: string | null;
+  paddleCustomerId?: string | null;
+  paddleSubscriptionId?: string | null;
   ownerPlanOverridden?: boolean;
   dailyScansUsed: number;
   dailyScanDate: string; // YYYY-MM-DD
@@ -50,6 +52,8 @@ export interface PublicAccount {
   billingStatus?: 'active' | 'past_due' | 'on_hold' | 'paused' | 'cancelled' | 'expired' | 'failed';
   dodoCustomerId?: string | null;
   dodoSubscriptionId?: string | null;
+  paddleCustomerId?: string | null;
+  paddleSubscriptionId?: string | null;
   isOwner?: boolean;
   dailyScansUsed: number;
   dailyScanLimit: number | null;
@@ -249,6 +253,8 @@ export function toPublicAccount(user: StoredAccount): PublicAccount {
     billingStatus: user.billingStatus,
     dodoCustomerId: user.dodoCustomerId ?? null,
     dodoSubscriptionId: user.dodoSubscriptionId ?? null,
+    paddleCustomerId: user.paddleCustomerId ?? null,
+    paddleSubscriptionId: user.paddleSubscriptionId ?? null,
     isOwner,
     name: user.name,
     email: user.email,
@@ -1175,6 +1181,14 @@ export function findAccountIdBySubscriptionId(subscriptionId: string): string | 
   return user ? user.id : null;
 }
 
+export function findAccountIdByPaddleSubscriptionId(subscriptionId: string): string | null {
+  const normalized = String(subscriptionId || '').trim();
+  if (!normalized) return null;
+  const db = readDb();
+  const user = db.users.find((u) => u.paddleSubscriptionId === normalized);
+  return user ? user.id : null;
+}
+
 export function updateAccountBilling(
   userId: string,
   patch: {
@@ -1183,6 +1197,8 @@ export function updateAccountBilling(
     billingStatus?: PublicAccount['billingStatus'];
     dodoCustomerId?: string | null;
     dodoSubscriptionId?: string | null;
+    paddleCustomerId?: string | null;
+    paddleSubscriptionId?: string | null;
   }
 ): PublicAccount | null {
   const db = readDb();
@@ -1203,6 +1219,12 @@ export function updateAccountBilling(
   }
   if (patch.dodoSubscriptionId !== undefined) {
     user.dodoSubscriptionId = patch.dodoSubscriptionId;
+  }
+  if (patch.paddleCustomerId !== undefined) {
+    user.paddleCustomerId = patch.paddleCustomerId;
+  }
+  if (patch.paddleSubscriptionId !== undefined) {
+    user.paddleSubscriptionId = patch.paddleSubscriptionId;
   }
 
   normalizeUserQuota(user);
