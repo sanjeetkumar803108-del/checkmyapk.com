@@ -39,7 +39,7 @@ export const HeroKineticHeadline: React.FC<HeroKineticHeadlineProps> = ({ introD
   return (
     <h1
       aria-label="Find leaked secrets and flaws in your APK or Web App."
-      className="wb-hero-perspective font-display font-bold text-4xl sm:text-6xl lg:text-[66px] leading-[1.09] tracking-[-0.045em] text-white"
+      className="wb-hero-perspective font-display font-bold text-[30px] sm:text-6xl lg:text-[66px] leading-[1.12] sm:leading-[1.09] tracking-[-0.04em] sm:tracking-[-0.045em] text-white px-1"
     >
       {/* Line 1: 3D Flying Letter Wave (Left -> Right) */}
       <span

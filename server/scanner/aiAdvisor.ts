@@ -210,23 +210,17 @@ function buildDeterministicWebSummary(
   const criticals = vulns.filter(f => f.severity === 'CRITICAL');
   const highs = vulns.filter(f => f.severity === 'HIGH');
   const topVuln = criticals[0] || highs[0] || vulns[0];
-  const stackLabel = meta.detectedTech.length > 0 ? meta.detectedTech.join(', ') : 'Custom Web App';
-  const uniqueTopTypes = Array.from(new Set(vulns.map(v => String(v.type)))).slice(0, 3);
   const chains = detectCompoundAttackChains(findings, false);
 
   if (vulns.length === 0) {
-    return `1. 🛡️ THREAT LANDSCAPE: ${targetUrl} (${stackLabel}) passed all ${findings.length} automated web security probes across ${meta.scriptsCount} JS bundles with zero critical or high exposures.\n2. 🚨 PRIMARY ATTACK VECTOR: Client-side bundle inspection and HTTP header enforcement look hardened; remain vigilant on authenticated server API endpoints.\n3. ⚡ 24-HOUR REMEDIATION ROADMAP: Keep CSP policies strict without 'unsafe-eval', and audit backend API routes individually for IDOR/BOLA authorization.`;
+    return `1. 🛡️ THREAT LANDSCAPE: ${targetUrl} passed all ${findings.length} checks across ${meta.scriptsCount} bundles with 0 critical/high issues.\n2. 🚨 PRIMARY ATTACK VECTOR: Client bundles and HTTP headers look solid; verify backend API access controls separately.\n3. ⚡ 24-HOUR REMEDIATION ROADMAP: Keep CSP strict and re-scan after major deployments.`;
   }
 
-  const serverIncluded =
-    Boolean(meta.serverHeader) &&
-    stackLabel.toLowerCase().includes(String(meta.serverHeader).toLowerCase());
-  const stackSummary = `${stackLabel}${meta.serverHeader && !serverIncluded ? `, ${meta.serverHeader}` : ''}`;
-  const chainText = chains[0]
-    ? `Compound risk — ${chains[0].title}: ${chains[0].summary}`
-    : `Highest priority weakness is "${topVuln.type}" (${topVuln.severity}) — ${topVuln.description}`;
+  const riskLine = chains[0]
+    ? `Chained risk: ${chains[0].title}.`
+    : `Top issue is "${topVuln.type}" (${topVuln.severity}).`;
 
-  return `1. 🛡️ THREAT LANDSCAPE: ${targetUrl} (${stackSummary}) exposed ${vulns.length} security issue(s) (${criticals.length} Critical, ${highs.length} High) across ${meta.scriptsCount} audited JS bundles.\n2. 🚨 PRIMARY ATTACK VECTOR: ${chainText}\n3. ⚡ 24-HOUR REMEDIATION ROADMAP: (1) Resolve "${topVuln.type}" immediately using the recommended patch; (2) Address top priorities (${uniqueTopTypes.join(', ')}); (3) Re-run CheckMyAPK to confirm score uplift.`;
+  return `1. 🛡️ THREAT LANDSCAPE: ${targetUrl} has ${vulns.length} issue(s) (${criticals.length} Critical, ${highs.length} High) across ${meta.scriptsCount} JS bundles.\n2. 🚨 PRIMARY ATTACK VECTOR: ${riskLine}\n3. ⚡ 24-HOUR REMEDIATION ROADMAP: Fix "${topVuln.type}" first using the patch below, then re-scan to verify.`;
 }
 
 function buildDeterministicMobileSummary(
@@ -247,26 +241,20 @@ function buildDeterministicMobileSummary(
   findings: any[]
 ): string {
   const vulns = findings.filter(f => f.severity !== 'PASS' && f.severity !== 'INFO');
-  const topVuln =
-    vulns.find(f => f.severity === 'CRITICAL') ||
-    vulns.find(f => f.severity === 'HIGH') ||
-    vulns[0];
+  const criticals = vulns.filter(f => f.severity === 'CRITICAL');
+  const highs = vulns.filter(f => f.severity === 'HIGH');
+  const topVuln = criticals[0] || highs[0] || vulns[0];
   const chains = detectCompoundAttackChains(findings, true);
 
-  const trackerNote =
-    meta.trackers && meta.trackers.length > 0
-      ? `Embedded trackers (${meta.trackers.slice(0, 3).join(', ')}) were fingerprinted.`
-      : 'Minimal ad/tracking footprint detected.';
-
   if (!topVuln) {
-    return `1. 📱 REVERSE-ENGINEERING RESILIENCE: ${meta.packageName} (${meta.frameworkDetected}, Target SDK ${meta.targetSdkVersion || 34}, Obfuscation: ${meta.obfuscationStatus || 'Checked'}) passed all static DEX, Manifest IPC (${meta.exportedTotal || 0} exported), and Stage 3 API (${meta.probedApisCount || 0} endpoints) checks cleanly. ${trackerNote}\n2. 🚨 CRITICAL THREAT EXPOSURE: No high-risk client secret leaks, debuggable flags, or cleartext traffic gaps found.\n3. ⚡ ANDROID STUDIO REMEDIATION ROADMAP: Maintain minifyEnabled true in build.gradle release builds, add OkHttp CertificatePinner for sensitive APIs, and verify Play Console Data Safety matches SDK behavior.`;
+    return `1. 📱 REVERSE-ENGINEERING RESILIENCE: ${meta.packageName} (${meta.frameworkDetected}) passed all ${findings.length} APK checks with 0 critical/high issues.\n2. 🚨 CRITICAL THREAT EXPOSURE: No secret leaks, debuggable flags, or cleartext traffic gaps were found.\n3. ⚡ ANDROID STUDIO REMEDIATION ROADMAP: Keep R8 minification enabled and re-scan before each Play Store release.`;
   }
 
-  const chainText = chains[0]
-    ? `Chained risk — ${chains[0].title}: ${chains[0].summary}`
-    : `Primary risk is "${topVuln.type}" (${topVuln.severity}) — ${topVuln.description}`;
+  const riskLine = chains[0]
+    ? `Chained risk: ${chains[0].title}.`
+    : `Top issue is "${topVuln.type}" (${topVuln.severity}).`;
 
-  return `1. 📱 REVERSE-ENGINEERING RESILIENCE: Audited ${meta.packageName} (${meta.frameworkDetected}, ${meta.dexCount} DEX / ${meta.fileSizeMb} MB, ${meta.obfuscationStatus || 'Binary Audited'}). Inspected ${meta.exportedTotal || 0} exported IPC components (${meta.unprotectedIpc || 0} unprotected) and ${meta.probedApisCount || 0} live backend endpoints. ${trackerNote}\n2. 🚨 CRITICAL THREAT EXPOSURE: ${chainText}\n3. ⚡ ANDROID STUDIO REMEDIATION ROADMAP: (1) ${topVuln.remediation} (2) Re-build signed release APK/AAB; (3) Re-upload to CheckMyAPK to verify Stage 3 + DEX resolution.`;
+  return `1. 📱 REVERSE-ENGINEERING RESILIENCE: ${meta.packageName} (${meta.frameworkDetected}) has ${vulns.length} issue(s) across ${meta.dexCount} DEX file(s).\n2. 🚨 CRITICAL THREAT EXPOSURE: ${riskLine}\n3. ⚡ ANDROID STUDIO REMEDIATION ROADMAP: Fix "${topVuln.type}" first, rebuild your release APK/AAB, and re-scan.`;
 }
 
 function buildDeterministicDeepFix(finding: any, techStack: string, targetUrl: string): {
@@ -608,13 +596,13 @@ ${attackChains.length > 0 ? `\nCorrelated Compound Attack Chains Detected:\n${JS
 Findings Details:
 ${JSON.stringify(prioritizedFindings, null, 2)}
 
-Write a deeply specific, highly professional, non-generic Security Posture Assessment (130-165 words).
-Structure your response into 3 crisp sections:
-1. 🛡️ THREAT LANDSCAPE: Direct assessment of ${targetUrl}'s exposure based on the detected stack and findings. Mention specific technologies, CVEs, buckets, or files found.
-2. 🚨 PRIMARY ATTACK VECTOR: Explain the exact way vulnerabilities chain together (if any compound chain exists above, highlight that attack path!) or how the weakest link exposes the app.
-3. ⚡ 24-HOUR REMEDIATION ROADMAP: Give 2-3 precise engineering tasks the development team must execute immediately.
+Write strictly 3 short, complete 1-sentence points (max 18 words per point, simple clear English, no fluff).
+Structure your response into 3 lines:
+1. 🛡️ THREAT LANDSCAPE: One short sentence summarizing ${targetUrl}'s issue count and stack.
+2. 🚨 PRIMARY ATTACK VECTOR: One short sentence naming the single top issue or attack chain.
+3. ⚡ 24-HOUR REMEDIATION ROADMAP: One short sentence stating the first fix to apply and re-scan.
 
-Avoid generic placeholder phrases. Speak directly to the engineering team of this application.`;
+Do not add extra paragraphs, headers, or boilerplate phrases.`;
 
     const cacheKey = getCacheKey('web', { targetUrl, prioritizedFindings: prioritizedFindings.map(f => `${f.type}:${f.severity}`) });
     const aiText = await generateWithFastTimeout(ai, prompt, undefined, cacheKey, apiKey);
@@ -760,13 +748,13 @@ ${attackChains.length > 0 ? `\nCorrelated Mobile Attack Chains Detected:\n${JSON
 Details:
 ${JSON.stringify(prioritizedFindings, null, 2)}
 
-Write an executive-level Mobile Application Security Posture (140-170 words).
-Structure your response into 3 crisp sections:
-1. 📱 REVERSE-ENGINEERING RESILIENCE: Assess how vulnerable this APK is if an attacker decompiles it using JADX-GUI, Apktool, or attaches Frida. Mention the framework (${meta.frameworkDetected}), obfuscation status, and specific components/trackers/CVEs found.
-2. 🚨 CRITICAL THREAT EXPOSURE: Explain how multiple findings chain together (if any compound chain is listed above) or how an attacker exploits the highest risk detected.
-3. ⚡ ANDROID STUDIO REMEDIATION ROADMAP: Give 2-3 precise code adjustments in AndroidManifest.xml, capacitor.config.json, or build.gradle for the engineering team.
+Write strictly 3 short, complete 1-sentence points (max 18 words per point, simple clear English, no fluff).
+Structure your response into 3 lines:
+1. 📱 REVERSE-ENGINEERING RESILIENCE: One short sentence summarizing ${meta.packageName}'s issue count, framework, and obfuscation status.
+2. 🚨 CRITICAL THREAT EXPOSURE: One short sentence naming the single top risk or attack chain.
+3. ⚡ ANDROID STUDIO REMEDIATION ROADMAP: One short sentence stating the first fix to apply, rebuild, and re-scan.
 
-Avoid generic boilerplate phrases. Speak directly to the Android development team.`;
+Do not add extra paragraphs, headers, or boilerplate phrases.`;
 
     const cacheKey = getCacheKey('mobile', {
       packageName: meta.packageName,

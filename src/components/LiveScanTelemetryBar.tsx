@@ -127,13 +127,13 @@ export const LiveScanTelemetryBar: React.FC = () => {
 
         <div className="wb-surface rounded-xl overflow-hidden text-left">
           {/* Top Slim Telemetry Strip */}
-          <div className="wb-ide-chrome px-5 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5">
+          <div className="wb-ide-chrome px-3.5 sm:px-5 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
               <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
               </span>
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-emerald-400 font-semibold">
+              <span className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-emerald-400 font-semibold">
                 Live Audit Counter
               </span>
               <span className="hidden sm:inline font-mono text-[10px] text-slate-500">
@@ -141,16 +141,16 @@ export const LiveScanTelemetryBar: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-3 font-mono text-[10px] text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
+            <div className="flex items-center gap-2 sm:gap-3 font-mono text-[10px] text-slate-400">
+              <span className="inline-flex items-center gap-1">
                 <Radio className={`w-3 h-3 ${streamLive ? 'text-emerald-400' : 'text-slate-500'}`} />
                 <span className={streamLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}>
-                  {streamLive ? 'Live Stream' : 'Synced'}
+                  {streamLive ? 'Live' : 'Synced'}
                 </span>
               </span>
               <span className="text-slate-500">·</span>
               <span>
-                Last scan:{' '}
+                <span className="hidden sm:inline">Last scan: </span>
                 <strong className="text-slate-300 font-medium">
                   {loaded ? formatRelativeTime(stats.lastScanAt, nowMs) : '...'}
                 </strong>
@@ -158,14 +158,14 @@ export const LiveScanTelemetryBar: React.FC = () => {
             </div>
           </div>
 
-          {/* 3 Real-Time Metric Columns */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+          {/* 3 Real-Time Metric Columns (2-col sub-grid on mobile) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
             {/* Total Audits */}
-            <div className="p-5 flex flex-col justify-between gap-3">
+            <div className="col-span-2 sm:col-span-1 p-4 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center shrink-0">
-                    <Activity className="w-4 h-4 text-emerald-400" />
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center shrink-0">
+                    <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                   </div>
                   <span className="text-xs font-medium text-slate-400">Total Audits Run</span>
                 </div>
@@ -176,28 +176,28 @@ export const LiveScanTelemetryBar: React.FC = () => {
                 )}
               </div>
 
-              <div className="space-y-1">
-                <div className="font-display tabular-nums text-3xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
+              <div className="flex sm:block items-baseline justify-between gap-2 sm:space-y-1">
+                <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
                   {loaded ? total.toLocaleString() : '—'}
                 </div>
-                <p className="font-mono text-[10.5px] text-slate-500">
-                  Combined APK + Website URL audits
+                <p className="font-mono text-[10px] sm:text-[10.5px] text-slate-500">
+                  APK + Web audits
                 </p>
               </div>
             </div>
 
             {/* Android APK Audits */}
-            <div className="p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
-                    <Smartphone className="w-4 h-4 text-emerald-400" />
+            <div className="p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3 border-r sm:border-r-0 border-white/10">
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                    <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                   </div>
-                  <span className="text-xs font-medium text-slate-400">Android APKs Scanned</span>
+                  <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">APKs</span>
                 </div>
                 {recentPulse === 'apk' ? (
                   <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 animate-pulse">
-                    +1 APK
+                    +1
                   </span>
                 ) : (
                   <span className="font-mono text-[10px] text-emerald-400 tabular-nums">
@@ -206,8 +206,8 @@ export const LiveScanTelemetryBar: React.FC = () => {
                 )}
               </div>
 
-              <div className="space-y-2">
-                <div className="font-display tabular-nums text-3xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
+              <div className="space-y-1.5 sm:space-y-2">
+                <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
                   {loaded ? apkCount.toLocaleString() : '—'}
                 </div>
                 <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
@@ -220,17 +220,17 @@ export const LiveScanTelemetryBar: React.FC = () => {
             </div>
 
             {/* Website URL Audits */}
-            <div className="p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center shrink-0">
-                    <Globe className="w-4 h-4 text-cyan-400" />
+            <div className="p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3">
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center shrink-0">
+                    <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400" />
                   </div>
-                  <span className="text-xs font-medium text-slate-400">Website URLs Scanned</span>
+                  <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">Web URLs</span>
                 </div>
                 {recentPulse === 'web' ? (
                   <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-400 animate-pulse">
-                    +1 URL
+                    +1
                   </span>
                 ) : (
                   <span className="font-mono text-[10px] text-cyan-400 tabular-nums">
@@ -239,8 +239,8 @@ export const LiveScanTelemetryBar: React.FC = () => {
                 )}
               </div>
 
-              <div className="space-y-2">
-                <div className="font-display tabular-nums text-3xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
+              <div className="space-y-1.5 sm:space-y-2">
+                <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
                   {loaded ? webCount.toLocaleString() : '—'}
                 </div>
                 <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">

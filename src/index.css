@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    background-color: #070a09;
+    background-color: #09090b;
     color: #fafafa;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     transition: background-color 0.25s ease, color 0.2s ease;
@@ -348,18 +348,20 @@ html.light .nav-plan-tag {
 /* ── Architectural Precision Workbench System (Dark + Light) ── */
 .wb-grid-bg {
   background-image:
-    radial-gradient(ellipse 64% 46% at 50% 24%, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.04) 45%, transparent 75%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.036) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.036) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+    radial-gradient(ellipse 72% 42% at 50% -6%, rgba(16, 185, 129, 0.12) 0%, rgba(6, 182, 212, 0.045) 42%, transparent 74%),
+    radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.4) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.4) 55%, transparent 100%);
 }
 
 html.light .wb-grid-bg {
   background-image:
-    radial-gradient(ellipse 62% 46% at 50% 22%, rgba(16, 185, 129, 0.085) 0%, rgba(16, 185, 129, 0.02) 48%, transparent 74%),
-    linear-gradient(to right, rgba(9, 9, 11, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(9, 9, 11, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+    radial-gradient(ellipse 72% 42% at 50% -6%, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.03) 42%, transparent 74%),
+    radial-gradient(rgba(9, 9, 11, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
 }
 
 /* ── Kinetic Masked Word-by-Word Hero Reveal ── */
@@ -560,8 +562,8 @@ html.light .wb-eyebrow-pill {
 }
 
 .wb-surface {
-  background-color: #0d1110;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 html.light .wb-surface {
@@ -571,7 +573,7 @@ html.light .wb-surface {
 }
 
 .wb-surface-muted {
-  background-color: #090d0c;
+  background-color: #0c0c0f;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -768,24 +770,22 @@ html.light .wb-crosshair {
 
 /* ── Emerald Reticle Upload Box (Dark + Light) ── */
 .wb-reticle-zone {
-  background-color: #070b0a;
+  background-color: #0b0b0e;
   background-image: radial-gradient(
-    circle at 50% 42%,
-    rgba(16, 185, 129, 0.14) 0%,
-    rgba(16, 185, 129, 0.045) 46%,
-    rgba(7, 11, 10, 0.96) 100%
+    ellipse 80% 60% at 50% 0%,
+    rgba(16, 185, 129, 0.08) 0%,
+    rgba(11, 11, 14, 0) 65%
   );
-  border: 1.5px dashed rgba(52, 211, 153, 0.24);
+  border: 1.5px dashed rgba(255, 255, 255, 0.14);
 }
 
 .wb-reticle-zone:hover,
 .wb-reticle-dragging {
   border-color: rgba(52, 211, 153, 0.55);
   background-image: radial-gradient(
-    circle at 50% 42%,
-    rgba(16, 185, 129, 0.2) 0%,
-    rgba(16, 185, 129, 0.065) 48%,
-    rgba(7, 11, 10, 0.96) 100%
+    ellipse 85% 65% at 50% 0%,
+    rgba(16, 185, 129, 0.14) 0%,
+    rgba(11, 11, 14, 0) 70%
   );
 }
 

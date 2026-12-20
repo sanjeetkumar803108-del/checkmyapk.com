@@ -53,22 +53,26 @@ function parseExecutiveSummary(summaryText?: string): SummaryRow[] {
   const rows: SummaryRow[] = [];
 
   const roleMeta = [
-    { label: 'Threat Posture', accent: 'border-emerald-500/35 text-emerald-400 bg-emerald-500/10' },
-    { label: 'Primary Attack Vector', accent: 'border-rose-500/35 text-rose-400 bg-rose-500/10' },
-    { label: '24-Hour Remediation', accent: 'border-cyan-500/35 text-cyan-400 bg-cyan-500/10' },
+    { label: 'Status', accent: 'border-emerald-500/35 text-emerald-400 bg-emerald-500/10' },
+    { label: 'Risk', accent: 'border-rose-500/35 text-rose-400 bg-rose-500/10' },
+    { label: 'Next Step', accent: 'border-cyan-500/35 text-cyan-400 bg-cyan-500/10' },
   ];
 
   for (let i = 0; i < rawLines.length && rows.length < 3; i++) {
     const line = rawLines[i];
     const cleaned = line
       .replace(/^[0-9]+[.)]\s*/, '')
-      .replace(/^[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}]\s*/u, '')
-      .replace(/^(THREAT LANDSCAPE|PRIMARY ATTACK VECTOR|24-HOUR REMEDIATION ROADMAP|VULNERABILITY STATUS|REMEDIATION|ARCHIVED [A-Z ]+|ZERO-RETENTION [A-Z ]+|PRIMARY EXPOSURE|ACTION):\s*/i, '')
+      .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\s]+/gu, '')
+      .replace(
+        /^(THREAT LANDSCAPE|PRIMARY ATTACK VECTOR|24-HOUR REMEDIATION ROADMAP|REVERSE-ENGINEERING RESILIENCE|CRITICAL THREAT EXPOSURE|ANDROID STUDIO REMEDIATION ROADMAP|VULNERABILITY STATUS|REMEDIATION|ARCHIVED [A-Z ]+|ZERO-RETENTION [A-Z ]+|PRIMARY EXPOSURE|ACTION|SAMPLE DEMO REPORT [—–-] PAYVAULT TEST APK)\s*[:–—-]\s*/i,
+        ''
+      )
+      .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\s]+/gu, '')
       .trim();
 
     if (!cleaned) continue;
     const meta = roleMeta[rows.length] || {
-      label: `Point 0${rows.length + 1}`,
+      label: `Note 0${rows.length + 1}`,
       accent: 'border-white/20 text-slate-300 bg-white/5',
     };
     rows.push({
@@ -82,8 +86,8 @@ function parseExecutiveSummary(summaryText?: string): SummaryRow[] {
   if (rows.length === 0 && summaryText) {
     rows.push({
       num: '01',
-      label: 'Security Overview',
-      text: summaryText,
+      label: 'Summary',
+      text: summaryText.trim(),
       accent: 'border-emerald-500/35 text-emerald-400 bg-emerald-500/10',
     });
   }
@@ -223,6 +227,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
   const upliftDelta = estUpliftScore - report.score;
 
   const logsCount = report.telemetry?.realTimeLogs?.length || 0;
+  const visibleTabCount = 2 + (hasWebHeaderGaps || report.isApkAudit ? 1 : 0) + (logsCount > 0 ? 1 : 0);
 
   const targetDisplay = report.isApkAudit
     ? report.apkMeta?.packageName || report.targetUrl
@@ -297,11 +302,11 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
     <div className="flex flex-col gap-6 pb-10">
       {/* Sample Demo Preview Banner */}
       {report.isDemoPreview && (
-        <div className="wb-surface border-amber-500/35 rounded-xl px-4 py-3 text-xs flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 text-amber-400">
+        <div className="wb-surface border-amber-500/35 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 text-amber-400 min-w-0">
             <Sparkles className="w-4 h-4 shrink-0" />
             <span className="font-medium text-slate-300">
-              <strong className="text-amber-400 font-semibold">Sample Demo Report</strong> — Interactive showcase of a vulnerable test APK. Upload your own <code className="wb-spec-code px-1.5 py-0.5 rounded font-mono text-[10px]">.apk</code> for a real audit.
+              <strong className="text-amber-400 font-semibold">Demo Report</strong> · Upload your <code className="wb-spec-code px-1 py-0.5 rounded font-mono text-[10px]">.apk</code> for a real scan.
             </span>
           </div>
           <button
@@ -403,13 +408,13 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
           </div>
 
           {/* Right Action Group: Export Dropdown + Re-scan + New Audit */}
-          <div className="flex items-center gap-2 shrink-0 flex-wrap no-print">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap w-full lg:w-auto no-print">
             {/* Export Dropdown */}
-            <div ref={exportMenuRef} className="relative">
+            <div ref={exportMenuRef} className="relative flex-1 sm:flex-none">
               <button
                 type="button"
                 onClick={() => setExportMenuOpen((v) => !v)}
-                className="h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-white/25 text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full sm:w-auto justify-center h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-white/25 text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Export</span>
@@ -417,7 +422,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               </button>
 
               {exportMenuOpen && (
-                <div className="absolute right-0 mt-1.5 w-48 wb-surface rounded-lg shadow-2xl border border-white/15 py-1 z-40 text-left text-xs">
+                <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-48 wb-surface rounded-lg shadow-2xl border border-white/15 py-1 z-40 text-left text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -473,7 +478,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               <button
                 type="button"
                 onClick={() => onRescanWeb(report.targetUrl)}
-                className="h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-white/25 text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none justify-center h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-white/25 text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
                 <span>Re-scan</span>
@@ -484,7 +489,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               <button
                 type="button"
                 onClick={onRescanApk}
-                className="h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-white/25 text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none justify-center h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-white/25 text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Re-scan APK</span>
@@ -494,7 +499,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
             <button
               type="button"
               onClick={onNewAudit}
-              className="wb-primary-btn h-9 px-3.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-none justify-center wb-primary-btn h-9 px-3.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>New Audit</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -518,9 +523,9 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
           </div>
 
           {/* Right: Severity Strip + Remediation Uplift + Priority Action Brief */}
-          <div className="lg:col-span-8 p-5 flex flex-col justify-between gap-4">
-            {/* Clickable Severity Strip (0 counts dimmed so real issues stand out!) */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="lg:col-span-8 p-3.5 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
+            {/* Clickable Severity Strip (All 5 tiles in 1 clean row even on mobile!) */}
+            <div className="grid grid-cols-5 gap-1 sm:gap-2.5">
               {severityTiles.map((tile) => {
                 const isZero = tile.count === 0;
                 return (
@@ -529,20 +534,20 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                     type="button"
                     disabled={isZero}
                     onClick={() => jumpToSeverity(tile.key)}
-                    className={`p-3 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
+                    className={`px-1 py-2 sm:p-3 rounded-lg border text-center transition-all flex flex-col items-center justify-center min-w-0 ${
                       isZero
                         ? 'bg-white/[0.02] border-white/[0.06] opacity-45 cursor-default'
                         : `${tile.activeClass} cursor-pointer`
                     }`}
                   >
                     <span
-                      className={`text-2xl font-display font-semibold tabular-nums leading-none ${
+                      className={`text-lg sm:text-2xl font-display font-semibold tabular-nums leading-none ${
                         isZero ? 'text-slate-500' : tile.numberClass
                       }`}
                     >
                       {tile.count}
                     </span>
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-slate-400 mt-1.5">
+                    <span className="font-sans font-semibold text-[8.5px] sm:text-[10px] uppercase tracking-normal sm:tracking-[0.1em] text-slate-400 mt-1 sm:mt-1.5 whitespace-nowrap">
                       {tile.label}
                     </span>
                   </button>
@@ -613,13 +618,13 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               </div>
             )}
 
-            {/* Clean Executive Action Brief (Structured 3-Row Spec Format) */}
+            {/* Clean Executive Action Brief (Short & Scannable on Mobile) */}
             {summaryRows.length > 0 && (
-              <div className="wb-ide-evidence rounded-xl border border-white/10 p-4 space-y-3 flex-1">
+              <div className="wb-ide-evidence rounded-xl border border-white/10 p-3 sm:p-4 space-y-2.5 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] font-semibold text-emerald-400">
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Priority Action Brief · Strategic Triage</span>
+                    <span>Quick Summary</span>
                   </span>
                   {hasWebHeaderGaps && (
                     <button
@@ -627,7 +632,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                       onClick={() => setActiveTab('quickfix')}
                       className="font-mono text-[10px] font-semibold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer no-print"
                     >
-                      <span>Open 60s 1-File Fix</span>
+                      <span>60s Fix</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   )}
@@ -637,9 +642,9 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                   {summaryRows.map((row) => (
                     <div
                       key={row.num}
-                      className="flex items-start gap-2.5 p-2 rounded-lg bg-black/25 border border-white/5 text-xs leading-relaxed"
+                      className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-2.5 p-2.5 rounded-lg bg-black/25 border border-white/5 text-xs leading-snug"
                     >
-                      <span className={`font-mono text-[9.5px] font-semibold px-2 py-0.5 rounded border shrink-0 mt-0.5 ${row.accent}`}>
+                      <span className={`self-start font-mono text-[9.5px] font-semibold px-2 py-0.5 rounded border shrink-0 ${row.accent}`}>
                         {row.num} · {row.label}
                       </span>
                       <p className="text-slate-300 min-w-0 flex-1 break-words">
@@ -651,16 +656,13 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               </div>
             )}
 
-            {/* Compound Attack Chains Detected (Cross-Finding Correlation) */}
+            {/* Compound Attack Chains Detected (Compact Mobile View) */}
             {Array.isArray(report.attackChains) && report.attackChains.length > 0 && (
-              <div className="wb-ide-evidence rounded-xl border border-rose-500/25 bg-rose-500/[0.04] p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 border-b border-rose-500/15 pb-2">
+              <div className="wb-ide-evidence rounded-xl border border-rose-500/25 bg-rose-500/[0.04] p-3 sm:p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 border-b border-rose-500/15 pb-1.5">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] font-semibold text-rose-400">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Correlated Attack Chains ({report.attackChains.length})</span>
-                  </span>
-                  <span className="font-mono text-[9.5px] text-rose-300/80">
-                    Chained Multi-Flaw Vectors
+                    <span>Attack Chains ({report.attackChains.length})</span>
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -672,16 +674,9 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                           {chain.severity}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-300 leading-relaxed">{chain.summary}</p>
-                      {Array.isArray(chain.components) && chain.components.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-0.5 font-mono text-[9.5px]">
-                          {chain.components.map((comp: string, cIdx: number) => (
-                            <span key={cIdx} className="px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-300 border border-white/10">
-                              {comp}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      <p className="text-[11px] text-slate-300 leading-snug break-words">
+                        {chain.summary}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -693,25 +688,25 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
 
       {/* ── ZONE 3: 4-Tab Security Workbench ── */}
       <div className="space-y-4">
-        {/* Sticky Workbench Tab Navigation */}
-        <div className="sticky top-14 z-30 bg-[#070a09]/95 backdrop-blur-md pt-2 pb-2 border-b border-white/10 flex items-center justify-between gap-3 overflow-x-auto no-print">
-          <div className="flex items-center gap-1 min-w-max">
+        {/* Sticky Workbench Tab Navigation (balanced 3-col or 2x2 grid on mobile, inline bar on desktop) */}
+        <div className="sticky top-14 z-30 bg-[#09090b]/95 backdrop-blur-md pt-2 pb-2 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 no-print">
+          <div className={`${visibleTabCount === 3 ? 'grid grid-cols-3' : 'grid grid-cols-2'} sm:flex sm:items-center gap-1.5 sm:gap-1 w-full sm:w-auto`}>
             <button
               type="button"
               onClick={() => setActiveTab('findings')}
-              className={`relative px-4 py-2.5 text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`relative px-2 sm:px-4 py-2 sm:py-2.5 rounded-md sm:rounded-none text-xs font-medium inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'findings'
-                  ? 'text-white font-semibold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white/[0.08] sm:bg-transparent text-white font-semibold'
+                  : 'bg-white/[0.02] sm:bg-transparent text-slate-400 hover:text-white'
               }`}
             >
-              <Shield className="w-3.5 h-3.5 text-emerald-400" />
+              <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>Findings</span>
               <span className="font-mono text-[10px] px-1.5 py-0.5 rounded wb-spec-code tabular-nums">
                 {vulnFindings.length}
               </span>
               {activeTab === 'findings' && (
-                <span className="absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
+                <span className="hidden sm:block absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
               )}
             </button>
 
@@ -719,28 +714,30 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveTab('quickfix')}
-                className={`relative px-4 py-2.5 text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`relative px-2 sm:px-4 py-2 sm:py-2.5 rounded-md sm:rounded-none text-xs font-medium inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === 'quickfix'
-                    ? 'text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white/[0.08] sm:bg-transparent text-white font-semibold'
+                    : 'bg-white/[0.02] sm:bg-transparent text-slate-400 hover:text-white'
                 }`}
               >
                 {report.isApkAudit ? (
                   <>
-                    <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>APK Internals</span>
+                    <Smartphone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="sm:hidden">Internals</span>
+                    <span className="hidden sm:inline">APK Internals</span>
                   </>
                 ) : (
                   <>
-                    <Wrench className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>60s Quick Fix</span>
-                    <span className="font-mono text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                    <Wrench className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="sm:hidden">Quick Fix</span>
+                    <span className="hidden sm:inline">60s Quick Fix</span>
+                    <span className="hidden sm:inline font-mono text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
                       1-File
                     </span>
                   </>
                 )}
                 {activeTab === 'quickfix' && (
-                  <span className="absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
+                  <span className="hidden sm:block absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
                 )}
               </button>
             )}
@@ -748,20 +745,21 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
             <button
               type="button"
               onClick={() => setActiveTab('surface')}
-              className={`relative px-4 py-2.5 text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`relative px-2 sm:px-4 py-2 sm:py-2.5 rounded-md sm:rounded-none text-xs font-medium inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'surface'
-                  ? 'text-white font-semibold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white/[0.08] sm:bg-transparent text-white font-semibold'
+                  : 'bg-white/[0.02] sm:bg-transparent text-slate-400 hover:text-white'
               }`}
             >
               {report.isApkAudit ? (
-                <Binary className="w-3.5 h-3.5 text-cyan-400" />
+                <Binary className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               ) : (
-                <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               )}
-              <span>Attack Surface</span>
+              <span className="sm:hidden">Surface</span>
+              <span className="hidden sm:inline">Attack Surface</span>
               {activeTab === 'surface' && (
-                <span className="absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
+                <span className="hidden sm:block absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
               )}
             </button>
 
@@ -769,19 +767,19 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveTab('logs')}
-                className={`relative px-4 py-2.5 text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`relative px-2 sm:px-4 py-2 sm:py-2.5 rounded-md sm:rounded-none text-xs font-medium inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === 'logs'
-                    ? 'text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white/[0.08] sm:bg-transparent text-white font-semibold'
+                    : 'bg-white/[0.02] sm:bg-transparent text-slate-400 hover:text-white'
                 }`}
               >
-                <Terminal className="w-3.5 h-3.5 text-slate-400" />
-                <span>Scan Logs</span>
+                <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>Logs</span>
                 <span className="font-mono text-[10px] px-1.5 py-0.5 rounded wb-spec-code tabular-nums">
                   {logsCount}
                 </span>
                 {activeTab === 'logs' && (
-                  <span className="absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
+                  <span className="hidden sm:block absolute inset-x-3 -bottom-2 h-[2px] bg-emerald-400" />
                 )}
               </button>
             )}
@@ -810,9 +808,9 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
         {/* ── TAB 1: FINDINGS (Always visible in Print/PDF too) ── */}
         <div className={activeTab === 'findings' ? 'space-y-4' : 'hidden print:block space-y-4'}>
           {/* Findings Toolbar: Severity Filter Pills + Search Input + Expand/Collapse All */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 no-print">
-            {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 no-print">
+            {/* Filter Pills (horizontal scroll on mobile, wrap on desktop) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
               {(
                 [
                   { id: 'vulns' as FindingFilter, label: `Issues (${vulnFindings.length})`, show: true },
@@ -834,7 +832,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                     key={pill.id}
                     type="button"
                     onClick={() => setFindingFilter(pill.id)}
-                    className={`px-3 py-1.5 rounded-md font-mono text-[11px] font-medium border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-md font-mono text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       findingFilter === pill.id
                         ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-400 font-semibold'
                         : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
@@ -847,7 +845,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
 
             {/* Search Input & Expand/Collapse All Button */}
             <div className="flex items-center gap-2 shrink-0">
-              <div className="relative min-w-[190px] flex-1 sm:w-56">
+              <div className="relative min-w-0 flex-1 sm:w-56">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
@@ -920,15 +918,15 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                       </div>
                       <div>
                         <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2 flex-wrap">
-                          <span>60-Second Master Fix: Harden All Headers in 1 File</span>
+                          <span>60s Header Fix (1 File)</span>
                           <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-                            {activePlanPolicy.features.aiFixDoctor ? 'Recommended' : 'Pro Security'}
+                            {activePlanPolicy.features.aiFixDoctor ? 'Ready' : 'Pro'}
                           </span>
                         </h3>
                         <p className="text-xs text-slate-400 mt-0.5">
                           {activePlanPolicy.features.aiFixDoctor
-                            ? 'Paste this single config into your repo to resolve CSP, HSTS, X-Frame-Options & MIME sniffing together.'
-                            : 'Unlock copy-paste Master Header packs for Vercel, Next.js & Express on Pro Security.'}
+                            ? 'Paste this config to fix CSP, HSTS, X-Frame-Options & MIME headers.'
+                            : 'Unlock 1-file header fixes for Vercel, Next.js & Express on Pro.'}
                         </p>
                       </div>
                     </div>
@@ -1316,10 +1314,10 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                         className="text-[11px] font-medium text-emerald-400 hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Verify Domain Ownership (Unlock 15-Req Burst &amp; Verified Active DAST)</span>
+                        <span>Verify Domain (Unlock 15-Req Burst)</span>
                       </button>
                       <span className="font-mono text-[10px] text-slate-500">
-                        Unverified public targets run passive probes + 4-req profile
+                        Passive mode active
                       </span>
                     </div>
 
@@ -1503,11 +1501,11 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                 </span>
                 <span className="text-slate-500">{report.scanTimestamp}</span>
               </div>
-              <div className="p-4 font-mono text-[11.5px] text-slate-300 space-y-2 max-h-[420px] overflow-y-auto wb-surface-muted border-0">
+              <div className="p-3.5 sm:p-4 font-mono text-[11px] sm:text-[11.5px] text-slate-300 space-y-2.5 sm:space-y-2 max-h-[420px] overflow-y-auto wb-surface-muted border-0">
                 {report.telemetry.realTimeLogs.map((item: any, idx: number) => (
-                  <div key={idx} className="flex gap-3 leading-relaxed">
-                    <span className="text-emerald-400 shrink-0 tabular-nums">{item.time}</span>
-                    <span>{item.msg}</span>
+                  <div key={idx} className="flex flex-col sm:flex-row sm:gap-3 gap-0.5 leading-relaxed">
+                    <span className="text-emerald-400 shrink-0 tabular-nums text-[10px] sm:text-[11.5px]">{item.time}</span>
+                    <span className="break-words">{item.msg}</span>
                   </div>
                 ))}
               </div>
@@ -1517,18 +1515,16 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
       </div>
 
       {/* ── ZONE 4: Clean Automated Audit Disclaimer ── */}
-      <div className="wb-surface rounded-xl p-4 sm:p-5 text-[11px] text-slate-400 leading-relaxed space-y-1.5 text-left print:break-inside-avoid">
-        <div className="flex items-center gap-2 text-slate-300 font-mono font-semibold uppercase tracking-[0.12em] text-[10px]">
+      <div className="wb-surface rounded-xl px-4 py-3 text-[11px] text-slate-400 leading-relaxed flex flex-wrap items-center justify-between gap-2 text-left print:break-inside-avoid">
+        <span className="inline-flex items-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>Automated Point-in-Time Security Assessment Disclaimer</span>
-        </div>
-        <p>
-          This report reflects automated static analysis and non-destructive passive/safe dynamic checks performed by{' '}
-          <strong className="text-white">CheckMyAPK.com</strong> at{' '}
-          <span className="font-mono text-slate-300">{report.scanTimestamp}</span>. Items labeled{' '}
-          <span className="text-emerald-400 font-semibold">Confirmed</span> were verified via live HTTP/TLS/DNS telemetry or binary/manifest structure;{' '}
-          <span className="text-amber-400 font-semibold">Heuristic</span> items should be reviewed in runtime context.
-        </p>
+          <span>
+            Automated scan by <strong className="text-white">CheckMyAPK.com</strong> ·{' '}
+            <span className="text-emerald-400 font-semibold">Confirmed</span> = verified ·{' '}
+            <span className="text-amber-400 font-semibold">Heuristic</span> = review context.
+          </span>
+        </span>
+        <span className="font-mono text-[10px] text-slate-500">{report.scanTimestamp}</span>
       </div>
     </div>
   );

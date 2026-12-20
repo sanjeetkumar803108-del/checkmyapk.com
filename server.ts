@@ -156,7 +156,11 @@ app.use(
   cors({
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
-      return cb(null, ALLOWED_CORS_ORIGINS.has(origin));
+      if (ALLOWED_CORS_ORIGINS.has(origin)) return cb(null, true);
+      if (!IS_PROD && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) {
+        return cb(null, true);
+      }
+      return cb(null, false);
     },
     credentials: true,
   })
@@ -1642,7 +1646,7 @@ async function startServer() {
   if (!IS_PROD) {
     const { createServer } = await import('vite');
     const vite = await createServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: ['.trycloudflare.com'] },
       appType: 'spa',
     });
     app.use(vite.middlewares);

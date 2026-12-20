@@ -43,9 +43,6 @@ import { ScoreGauge } from './components/ScoreGauge';
 import { FindingCard } from './components/FindingCard';
 import { LiveTerminalLogs } from './components/LiveTerminalLogs';
 import { AuthModal } from './components/AuthModal';
-import { DeterministicOutputWorkbench } from './components/DeterministicOutputWorkbench';
-import { HeroKineticHeadline, HeroRulesCountUp } from './components/HeroKineticHeadline';
-import { XRayHeroBackground } from './components/XRayHeroBackground';
 import { BlogPage } from './components/BlogPage';
 import { SecurityReportDashboard } from './components/SecurityReportDashboard';
 import { AccountPage } from './components/AccountPage';
@@ -307,7 +304,6 @@ export default function App() {
   const [masterTab, setMasterTab] = useState<'vercel' | 'nextjs' | 'express'>('vercel');
   const [masterCopied, setMasterCopied] = useState(false);
   const [mdCopied, setMdCopied] = useState(false);
-  const [heroIntroDone, setHeroIntroDone] = useState(false);
   const [apkPreFlightHash, setApkPreFlightHash] = useState<string | null>(null);
   const [apkHashing, setApkHashing] = useState(false);
   const [revealedBentoCards, setRevealedBentoCards] = useState<boolean[]>([false, false, false, false]);
@@ -366,10 +362,10 @@ export default function App() {
     root.classList.toggle('light', nextTheme === 'light');
     root.classList.toggle('dark', nextTheme === 'dark');
     root.style.colorScheme = nextTheme;
-    root.style.backgroundColor = nextTheme === 'light' ? '#ffffff' : '#070a09';
+    root.style.backgroundColor = nextTheme === 'light' ? '#ffffff' : '#09090b';
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute('content', nextTheme === 'light' ? '#ffffff' : '#070a09');
+      themeMeta.setAttribute('content', nextTheme === 'light' ? '#ffffff' : '#09090b');
     }
     try {
       localStorage.setItem('checkmyapk_theme', nextTheme);
@@ -381,9 +377,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    const introTimer = window.setTimeout(() => setHeroIntroDone(true), 3200);
     return () => {
-      window.clearTimeout(introTimer);
       fallbackThemeTimersRef.current.forEach((id) => window.clearTimeout(id));
       fallbackThemeTimersRef.current = [];
     };
@@ -1083,6 +1077,10 @@ export default function App() {
   };
 
   const navigateSection = (sectionId: string, preferredMode?: 'apk' | 'web') => {
+    if (sectionId === 'pricing') {
+      openPricingPage();
+      return;
+    }
     setShowAccountPage(false);
     setShowPricingPage(false);
     setActiveBrandPage(null);
@@ -1750,10 +1748,10 @@ export default function App() {
       )}
 
       {/* ── Architectural DevSecOps Navigation Bar ── */}
-      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#070a09]/92 backdrop-blur-md no-print">
-        <div className="max-w-6xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#09090b]/92 backdrop-blur-md no-print">
+        <div className="max-w-6xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Precision Brand Mark + Left-Aligned Workspace Navigation */}
-          <div className="flex items-center h-full gap-5">
+          <div className="flex items-center h-full gap-3 sm:gap-5 min-w-0">
             <a
               href="/"
               aria-label="CheckMyAPK Homepage"
@@ -1763,7 +1761,7 @@ export default function App() {
                   goHome();
                 }
               }}
-              className="flex items-center gap-2.5 cursor-pointer group select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60 rounded-lg"
+              className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60 rounded-lg shrink-0"
             >
               <span className="nav-brand-mark w-7 h-7 rounded-[7px] bg-white text-slate-950 border border-white/15 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.03]">
                 <svg
@@ -1787,7 +1785,7 @@ export default function App() {
                   />
                 </svg>
               </span>
-              <span className="font-display font-semibold text-[15px] tracking-[-0.03em] text-white leading-none">
+              <span className="font-display font-semibold text-sm sm:text-[15px] tracking-[-0.03em] text-white leading-none whitespace-nowrap">
                 CheckMyAPK
               </span>
             </a>
@@ -1932,18 +1930,18 @@ export default function App() {
               </button>
             ) : (
               !report && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setAuthModalMode('login')}
-                    className="h-8 px-2.5 rounded-md text-[13px] font-medium text-slate-300 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-md text-[13px] font-medium text-slate-300 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Log in
                   </button>
                   <button
                     type="button"
                     onClick={() => setAuthModalMode('register')}
-                    className="h-8 px-3.5 rounded-md text-[13px] font-semibold bg-white hover:bg-slate-200 text-slate-950 transition-colors cursor-pointer"
+                    className="h-8 px-2.5 sm:px-3.5 rounded-md text-xs sm:text-[13px] font-semibold bg-white hover:bg-slate-200 text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Start Free
                   </button>
@@ -2043,12 +2041,36 @@ export default function App() {
                 {item.label}
               </a>
             ))}
+            {!currentUser && (
+              <div className="pt-2 mt-2 border-t border-white/[0.08] grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setAuthModalMode('login');
+                  }}
+                  className="h-9 rounded-md border border-white/15 text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setAuthModalMode('register');
+                  }}
+                  className="h-9 rounded-md bg-white text-slate-950 text-xs font-semibold hover:bg-slate-200 transition-colors cursor-pointer"
+                >
+                  Start Free
+                </button>
+              </div>
+            )}
           </div>
         )}
       </header>
 
       {/* ── Main Interactive Workspace (Swiss Blueprint Guide Rails) ── */}
-      <main className="wb-blueprint-rail flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col gap-10 relative z-10">
+      <main className="wb-blueprint-rail flex-1 max-w-6xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-4 sm:py-10 flex flex-col gap-8 sm:gap-10 relative z-10">
         {checkoutBanner && (
           <div
             className={`rounded-2xl px-4 py-3 border flex items-center justify-between gap-3 text-xs font-medium ${
@@ -2138,127 +2160,26 @@ export default function App() {
 
         {/* ── Hero & Precision Security Workbench (stays mounted during scan to prevent reload flash/scroll jump) ── */}
         {!showAccountPage && !showPricingPage && !blogRoute.open && !activeBrandPage && !report && (
-          <div className="w-full space-y-16 pb-6">
-            {/* Full-Viewport Centered Editorial Hero Stage */}
-            <section className="min-h-[calc(100vh-112px)] flex flex-col items-center justify-center text-center py-10 sm:py-16 relative">
-              <XRayHeroBackground />
-              <div className="max-w-4xl mx-auto flex flex-col items-center space-y-6 relative z-10">
-                <div
-                  className={`wb-eyebrow-pill ${heroIntroDone ? '' : 'wb-stage-reveal'} inline-flex items-center gap-2 px-3 py-1 rounded-md font-mono text-[11px] font-medium`}
-                  style={heroIntroDone ? undefined : { animationDelay: '40ms' }}
-                >
+          <div className="w-full space-y-10 sm:space-y-14 pb-6">
+            {/* Unified Above-the-Fold Hero & Scanner Workbench */}
+            <section id="scanner-command" className="scroll-mt-20 pt-3 sm:pt-8 pb-2 space-y-6 sm:space-y-7">
+              <div className="max-w-2xl mx-auto text-center space-y-3">
+                <div className="wb-eyebrow-pill inline-flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-full font-mono text-[10px] sm:text-[11px] font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
-                  <span>OWASP MASVS v2 · Static &amp; Live Probes</span>
+                  <span>OWASP MASVS v2 · Zero Disk Retention</span>
                 </div>
 
-                <HeroKineticHeadline introDone={heroIntroDone} />
+                <h1 className="font-display font-bold text-[30px] sm:text-5xl lg:text-[54px] leading-[1.08] tracking-[-0.04em] text-white">
+                  Scan APKs &amp; Websites
+                  <br />
+                  <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+                    for leaked secrets.
+                  </span>
+                </h1>
 
-                <p
-                  className={`${heroIntroDone ? '' : 'wb-stage-reveal'} text-sm sm:text-base text-slate-400 leading-relaxed max-w-xl mx-auto`}
-                  style={heroIntroDone ? undefined : { animationDelay: '1350ms' }}
-                >
-                  Decompile Android binaries or probe live endpoints in seconds. Deterministic findings, exact file paths, and copy-paste patches with zero server retention.
+                <p className="text-[13px] sm:text-[15px] text-slate-400 leading-relaxed max-w-lg mx-auto">
+                  Catch exposed API keys, risky manifest flags, and missing security headers in seconds.
                 </p>
-
-                <div
-                  className={`${heroIntroDone ? '' : 'wb-stage-reveal'} flex flex-wrap items-center justify-center gap-3 pt-1`}
-                  style={heroIntroDone ? undefined : { animationDelay: '1480ms' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document
-                        .getElementById('scanner-command')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="wb-emerald-btn h-11 px-5 rounded-md font-semibold text-[13px] inline-flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>Start Security Audit</span>
-                    <ChevronDown className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleOpenSampleDemo();
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="wb-surface h-11 px-5 rounded-md font-medium text-[13px] text-white hover:border-white/25 inline-flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>Load sample report</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
-                  </button>
-                </div>
-
-                <div
-                  className={`${heroIntroDone ? '' : 'wb-stage-reveal'} grid grid-cols-3 gap-6 sm:gap-12 pt-8 mt-2 border-t border-white/10 w-full max-w-lg`}
-                  style={heroIntroDone ? undefined : { animationDelay: '1580ms' }}
-                >
-                  <div>
-                    <div className="font-mono text-base sm:text-lg font-semibold text-white">
-                      <HeroRulesCountUp target={60} startDelayMs={1580} durationMs={1150} introDone={heroIntroDone} />
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Security rules</div>
-                  </div>
-                  <div>
-                    <div className="font-mono text-base sm:text-lg font-semibold text-white">0s</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Disk retention</div>
-                  </div>
-                  <div>
-                    <div className="font-mono text-base sm:text-lg font-semibold text-white">PDF · JSON</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Audit exports</div>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  document
-                    .getElementById('scanner-command')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className={`${heroIntroDone ? '' : 'wb-stage-reveal'} relative z-10 mt-10 sm:mt-14 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500 hover:text-emerald-400 transition-colors cursor-pointer`}
-                style={heroIntroDone ? undefined : { animationDelay: '1240ms' }}
-              >
-                <span>Scroll to Scanner Workbench</span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-            </section>
-
-            {/* ── Standards & Compliance Architectural Hairline Strip with Corner Crosshairs ── */}
-            <div className="relative border-y border-white/10 py-3.5 px-2">
-              <span className="wb-crosshair absolute -top-[6px] -left-[4px]" aria-hidden="true">+</span>
-              <span className="wb-crosshair absolute -top-[6px] -right-[4px]" aria-hidden="true">+</span>
-              <span className="wb-crosshair absolute -bottom-[6px] -left-[4px]" aria-hidden="true">+</span>
-              <span className="wb-crosshair absolute -bottom-[6px] -right-[4px]" aria-hidden="true">+</span>
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-[11px] text-slate-400">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-slate-500">
-                  Aligned Standards
-                </span>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-400">
-                  <span>OWASP MASVS v2</span>
-                  <span className="text-slate-600" aria-hidden="true">/</span>
-                  <span>OWASP Top 10</span>
-                  <span className="text-slate-600" aria-hidden="true">/</span>
-                  <span>Google Play Data Safety</span>
-                  <span className="text-slate-600" aria-hidden="true">/</span>
-                  <span>Dalvik DEX &amp; ELF64</span>
-                  <span className="text-slate-600" aria-hidden="true">/</span>
-                  <span>CWE · CVSS v3.1</span>
-                </div>
-              </div>
-            </div>
-
-            {/* ── Ultra-Clean Minimal Scanner Box ── */}
-            <section id="scanner-command" className="scroll-mt-24 space-y-5">
-              <div className="text-center space-y-1.5">
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400 font-semibold block">
-                  Scanner Workbench
-                </span>
-                <h2 className="text-2xl sm:text-[28px] font-display font-semibold tracking-[-0.035em] leading-[1.15]">
-                  <span className="text-white">Upload an APK</span>{' '}
-                  <span className="wb-headline-muted">or audit a live URL.</span>
-                </h2>
               </div>
 
               <div className="max-w-2xl mx-auto wb-bezel p-1.5 rounded-2xl text-left relative">
@@ -2267,8 +2188,8 @@ export default function App() {
                   className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
                 />
                 <div className="wb-surface rounded-xl overflow-hidden">
-                  {/* Minimal 2-Tab Bar */}
-                  <div className="flex items-center border-b border-white/10 px-4">
+                  {/* Minimal 2-Tab Bar (Equal-width on mobile) */}
+                  <div className="flex items-center border-b border-white/10 px-2 sm:px-4">
                     <button
                       type="button"
                       disabled={loading}
@@ -2276,7 +2197,7 @@ export default function App() {
                         setScanMode('apk');
                         setError(null);
                       }}
-                      className={`relative py-3.5 px-3 text-xs sm:text-[13px] transition-colors inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
+                      className={`relative flex-1 sm:flex-none justify-center py-3 sm:py-3.5 px-3 text-xs sm:text-[13px] transition-colors inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                         scanMode === 'apk'
                           ? 'text-white font-semibold'
                           : 'text-slate-400 hover:text-white font-medium'
@@ -2299,7 +2220,7 @@ export default function App() {
                         setScanMode('web');
                         setError(null);
                       }}
-                      className={`relative py-3.5 px-3 text-xs sm:text-[13px] transition-colors inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
+                      className={`relative flex-1 sm:flex-none justify-center py-3 sm:py-3.5 px-3 text-xs sm:text-[13px] transition-colors inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                         scanMode === 'web'
                           ? 'text-white font-semibold'
                           : 'text-slate-400 hover:text-white font-medium'
@@ -2317,7 +2238,7 @@ export default function App() {
                   </div>
 
                   {/* Clean Single-Pane Body */}
-                  <div className="p-5 sm:p-6 space-y-4">
+                  <div className="p-3.5 sm:p-6 space-y-4">
                     {loading ? (
                       <div className="space-y-4 py-1">
                         {(() => {
@@ -2501,21 +2422,21 @@ export default function App() {
                                 onDragLeave={() => setIsDragging(false)}
                                 onDrop={handleFileDrop}
                                 onClick={() => fileInputRef.current?.click()}
-                                className={`group relative py-14 sm:py-16 px-6 rounded-xl transition-all cursor-pointer flex flex-col items-center justify-center gap-5 text-center wb-reticle-zone ${
+                                className={`group relative py-9 sm:py-16 px-4 sm:px-6 rounded-xl transition-all cursor-pointer flex flex-col items-center justify-center gap-3.5 sm:gap-5 text-center wb-reticle-zone ${
                                   isDragging ? 'wb-reticle-dragging' : ''
                                 }`}
                               >
-                                <span className="wb-reticle-corner top-3.5 left-3.5 border-t-2 border-l-2 rounded-tl-lg" aria-hidden="true" />
-                                <span className="wb-reticle-corner top-3.5 right-3.5 border-t-2 border-r-2 rounded-tr-lg" aria-hidden="true" />
-                                <span className="wb-reticle-corner bottom-3.5 left-3.5 border-b-2 border-l-2 rounded-bl-lg" aria-hidden="true" />
-                                <span className="wb-reticle-corner bottom-3.5 right-3.5 border-b-2 border-r-2 rounded-br-lg" aria-hidden="true" />
+                                <span className="wb-reticle-corner top-3 left-3 sm:top-3.5 sm:left-3.5 border-t-2 border-l-2 rounded-tl-lg" aria-hidden="true" />
+                                <span className="wb-reticle-corner top-3 right-3 sm:top-3.5 sm:right-3.5 border-t-2 border-r-2 rounded-tr-lg" aria-hidden="true" />
+                                <span className="wb-reticle-corner bottom-3 left-3 sm:bottom-3.5 sm:left-3.5 border-b-2 border-l-2 rounded-bl-lg" aria-hidden="true" />
+                                <span className="wb-reticle-corner bottom-3 right-3 sm:bottom-3.5 sm:right-3.5 border-b-2 border-r-2 rounded-br-lg" aria-hidden="true" />
 
-                                <div className="wb-upload-squircle w-16 h-16 sm:w-[68px] sm:h-[68px] rounded-2xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-                                  <Upload className="w-7 h-7 stroke-[2.1]" />
+                                <div className="wb-upload-squircle w-14 h-14 sm:w-[68px] sm:h-[68px] rounded-2xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                                  <Upload className="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.1]" />
                                 </div>
 
-                                <div className="space-y-1.5">
-                                  <div className="font-display font-bold text-lg sm:text-[22px] tracking-[-0.025em] text-white">
+                                <div className="space-y-1 sm:space-y-1.5">
+                                  <div className="font-display font-bold text-base sm:text-[22px] tracking-[-0.025em] text-white">
                                     Drop your Android .apk or .aab file here
                                   </div>
                                   <div className="text-xs sm:text-[13px] text-slate-400">
@@ -2693,10 +2614,25 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            </section>
 
-            {/* ── Real Product Proof: Interactive IDE Security Workbench ── */}
-            <DeterministicOutputWorkbench onOpenSampleDemo={handleOpenSampleDemo} />
+              {/* Sleek single-line trust + sample link strip */}
+              <div className="max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-1 text-[11px] sm:text-xs text-slate-400">
+                <span className="font-mono text-[10.5px] sm:text-[11px] text-slate-500">
+                  60+ Checks · RAM-Only · PDF &amp; JSON
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleOpenSampleDemo();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-1 font-medium text-slate-300 hover:text-emerald-400 transition-colors cursor-pointer"
+                >
+                  <span>No file handy? Load sample report</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+                </button>
+              </div>
+            </section>
 
             <HomepageSections
               currentUser={currentUser}
@@ -2705,6 +2641,7 @@ export default function App() {
               onStartAudit={(mode) => navigateSection('scanner-command', mode)}
               onOpenLegal={(doc) => openTrustModal(doc)}
               onOpenPricingPage={openPricingPage}
+              onOpenContact={() => openBrandPage('contact')}
             />
           </div>
         )}
@@ -2983,7 +2920,7 @@ export default function App() {
       )}
 
       {/* ── Architectural Footer ── */}
-      <footer className="py-6 border-t border-white/[0.08] bg-[#070a09]/90 text-xs text-slate-400 relative z-10 no-print">
+      <footer className="py-6 border-t border-white/[0.08] bg-[#09090b]/90 text-xs text-slate-400 relative z-10 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
             <span className="font-display font-semibold text-white tracking-[-0.02em]">

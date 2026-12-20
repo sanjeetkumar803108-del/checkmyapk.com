@@ -703,9 +703,9 @@ export const FindingCard: React.FC<FindingCardProps> = ({
       {/* ── Main Header ── */}
       <div
         onClick={() => setExpanded(!expanded)}
-        className="wb-spec-row px-4 sm:px-5 py-4 flex items-start justify-between gap-3 cursor-pointer select-none transition-colors"
+        className="wb-spec-row px-3.5 sm:px-5 py-3.5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3 cursor-pointer select-none transition-colors"
       >
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
           <div className="mt-0.5 shrink-0">
             {isPass ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -723,11 +723,11 @@ export const FindingCard: React.FC<FindingCardProps> = ({
                   {finding.owaspRef}
                 </span>
               )}
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[10.5px] sm:text-[11px] font-mono text-slate-400 break-words">
                 {finding.category}
               </span>
             </div>
-            <h4 className="text-[13.5px] font-display font-semibold tracking-[-0.01em] text-white leading-snug">
+            <h4 className="text-[13px] sm:text-[13.5px] font-display font-semibold tracking-[-0.01em] text-white leading-snug break-words">
               {finding.type}
             </h4>
           </div>
@@ -752,7 +752,7 @@ export const FindingCard: React.FC<FindingCardProps> = ({
 
       {/* ── Expanded Deep Breakdown ── */}
       {expanded && (
-        <div className="px-4 sm:px-5 pb-5 pt-4 space-y-4 text-xs border-t border-white/10 wb-surface-muted border-x-0 border-b-0">
+        <div className="px-3.5 sm:px-5 pb-4 sm:pb-5 pt-3.5 sm:pt-4 space-y-3.5 sm:space-y-4 text-xs border-t border-white/10 wb-surface-muted border-x-0 border-b-0">
           {/* Metadata & Verification Strip */}
           {(!isPass || getPlayComplianceTag(finding)) && (
             <div className="flex items-center gap-2 flex-wrap pb-2 border-b border-white/5 font-mono text-[10.5px]">
@@ -780,13 +780,13 @@ export const FindingCard: React.FC<FindingCardProps> = ({
             </div>
           )}
 
-          {/* 1. Risk & Impact */}
+          {/* 1. Risk & Impact (Short & Scannable) */}
           <div className="space-y-1.5">
             <span className="font-mono text-[10px] font-semibold uppercase text-slate-400 tracking-[0.12em] flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-              Risk &amp; Impact
+              Risk
             </span>
-            <p className="text-slate-300 leading-relaxed wb-surface p-3 rounded-lg">
+            <p className="text-slate-300 leading-relaxed wb-surface p-3 rounded-lg break-words">
               {finding.description}
             </p>
           </div>
@@ -796,7 +796,7 @@ export const FindingCard: React.FC<FindingCardProps> = ({
             <div className="space-y-1.5">
               <span className="font-mono text-[10px] font-semibold uppercase text-slate-400 tracking-[0.12em] flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                Artifact Evidence
+                Evidence
               </span>
               <div className="wb-ide-evidence border border-white/10 rounded-lg p-3 font-mono text-[11px] text-cyan-400 break-all select-all">
                 {finding.proof}
@@ -806,21 +806,21 @@ export const FindingCard: React.FC<FindingCardProps> = ({
 
           {/* 3. Remediation Patch (Locked vs Unlocked) */}
           {!isPass && !canUseAiFixDoctor && (
-            <div className="p-4 rounded-xl wb-surface border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 sm:p-4 rounded-xl wb-surface border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="text-xs font-display font-semibold text-amber-400 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Copy-Paste Code Patches &amp; AI Fix Doctor</span>
+                  <span>Code Patch &amp; AI Fix</span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  {finding.remediation} Upgrade to <strong className="text-white">Pro Security</strong> for ready-to-paste code patches and Gemini remediation.
+                <p className="text-[11px] text-slate-400 leading-snug">
+                  Upgrade to <strong className="text-white">Pro</strong> for copy-paste code patches &amp; AI fixes.
                 </p>
               </div>
               {onRequestUpgrade && (
                 <button
                   type="button"
                   onClick={onRequestUpgrade}
-                  className="wb-emerald-btn h-9 px-3.5 rounded-md font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="wb-emerald-btn h-9 px-3.5 rounded-md font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer w-full sm:w-auto"
                 >
                   <span>Unlock Fix Code</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -830,11 +830,11 @@ export const FindingCard: React.FC<FindingCardProps> = ({
           )}
 
           {!isPass && canUseAiFixDoctor && (
-            <div className="space-y-3 wb-surface p-4 rounded-xl">
+            <div className="space-y-3 wb-surface p-3.5 sm:p-4 rounded-xl">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="font-mono text-[10.5px] font-semibold uppercase text-emerald-400 tracking-[0.12em] flex items-center gap-1.5">
                   <Lightbulb className="w-3.5 h-3.5 text-emerald-400" />
-                  Recommended Code Patch
+                  Fix Code
                 </span>
 
                 {/* Dynamic Framework Selector Tabs */}
@@ -890,7 +890,7 @@ export const FindingCard: React.FC<FindingCardProps> = ({
                     className="w-full py-2.5 px-3 rounded-lg text-xs font-medium bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] text-emerald-400 border border-emerald-500/25 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Ask Gemini AI: Explain &amp; Generate Custom Fix</span>
+                    <span>AI Fix Doctor: Explain &amp; Patch</span>
                   </button>
                 )}
 

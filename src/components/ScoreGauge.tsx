@@ -68,17 +68,17 @@ export const ScoreGauge: React.FC<ScoreGaugeProps> = ({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center p-6 relative overflow-hidden ${
+      className={`flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden ${
         embedded ? 'h-full' : 'wb-surface rounded-xl'
       }`}
     >
       <div className={`absolute inset-0 bg-gradient-to-b ${ringAura} pointer-events-none`} />
 
-      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 mb-3 relative z-10">
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 mb-2 sm:mb-3 relative z-10">
         Security Score
       </span>
 
-      <div className="relative w-40 h-40 flex items-center justify-center z-10">
+      <div className="relative w-32 h-32 sm:w-40 sm:h-40 flex items-center justify-center z-10">
         <svg className="w-full h-full transform -rotate-90" viewBox="0 0 160 160">
           <circle
             cx="80"
@@ -116,7 +116,7 @@ export const ScoreGauge: React.FC<ScoreGaugeProps> = ({
 
         <div className="absolute flex flex-col items-center">
           <span
-            className={`text-[44px] font-display font-semibold tabular-nums ${textColor} tracking-[-0.04em] leading-none`}
+            className={`text-3xl sm:text-[44px] font-display font-semibold tabular-nums ${textColor} tracking-[-0.04em] leading-none`}
           >
             {animatedScore}
           </span>

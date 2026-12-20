@@ -117,7 +117,7 @@ const PageTopBar: React.FC<{
 /* ── 1. ABOUT PAGE (/about) ── */
 export const AboutPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePage }) => {
   return (
-    <div className="max-w-4xl mx-auto py-8 sm:py-12 space-y-6">
+    <div className="max-w-4xl mx-auto py-3 sm:py-12 space-y-5 sm:space-y-6">
       <PageTopBar badge="HelpYou AI · Organization" onBackHome={onBackHome} />
 
       <div className="wb-bezel p-1.5 rounded-2xl relative">
@@ -125,7 +125,7 @@ export const AboutPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePag
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent"
         />
-        <div className="wb-surface rounded-xl p-6 sm:p-10 space-y-8">
+        <div className="wb-surface rounded-xl p-4 sm:p-10 space-y-6 sm:space-y-8">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-violet-500/15 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <Sparkles className="w-3.5 h-3.5" />
@@ -243,7 +243,7 @@ export const AboutPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePag
 /* ── 2. OUR APPS PAGE (/apps) ── */
 export const AppsPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePage }) => {
   return (
-    <div className="max-w-5xl mx-auto py-8 sm:py-12 space-y-6">
+    <div className="max-w-5xl mx-auto py-3 sm:py-12 space-y-5 sm:space-y-6">
       <PageTopBar
         badge="HelpYou AI · Apps Portfolio"
         badgeColor="text-cyan-600 dark:text-cyan-400 border-cyan-500/25 bg-cyan-500/10"
@@ -382,7 +382,7 @@ export const ContactPage: React.FC<
   CommonPageProps & { defaultName?: string; defaultEmail?: string }
 > = ({ onBackHome, defaultName = '', defaultEmail = '' }) => {
   return (
-    <div className="max-w-5xl mx-auto py-8 sm:py-12 space-y-6">
+    <div className="max-w-5xl mx-auto py-3 sm:py-12 space-y-5 sm:space-y-6">
       <PageTopBar
         badge="HelpYou AI · Support Desk"
         badgeColor="text-sky-600 dark:text-sky-400 border-sky-500/25 bg-sky-500/10"
@@ -394,7 +394,7 @@ export const ContactPage: React.FC<
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent"
         />
-        <div className="wb-surface rounded-xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="wb-surface rounded-xl p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           <div className="lg:col-span-5 space-y-5">
             <div className="space-y-2">
               <h1 className="text-3xl font-display font-bold tracking-[-0.03em] text-slate-950 dark:text-white">
@@ -476,7 +476,7 @@ export const ContactPage: React.FC<
 /* ── 4. PRIVACY POLICY PAGE (/privacy-policy) ── */
 export const PrivacyPolicyPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePage }) => {
   return (
-    <div className="max-w-4xl mx-auto py-8 sm:py-12 space-y-6">
+    <div className="max-w-4xl mx-auto py-3 sm:py-12 space-y-5 sm:space-y-6">
       <PageTopBar
         badge={`Updated ${BRAND_INFO.privacyLastUpdated}`}
         badgeColor="text-violet-600 dark:text-violet-400 border-violet-500/25 bg-violet-500/10"
@@ -488,7 +488,7 @@ export const PrivacyPolicyPage: React.FC<CommonPageProps> = ({ onBackHome, onNav
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/60 to-transparent"
         />
-        <div className="wb-surface rounded-xl p-6 sm:p-10 space-y-6">
+        <div className="wb-surface rounded-xl p-4 sm:p-10 space-y-5 sm:space-y-6">
           <div className="space-y-3 border-b border-slate-200/70 dark:border-white/10 pb-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/25 text-xs font-semibold text-violet-600 dark:text-violet-300">
               <Shield className="w-3.5 h-3.5" />

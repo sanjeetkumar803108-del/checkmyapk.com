@@ -17,17 +17,17 @@ interface Fragment {
 
 // Positioned in the outer bands so the centered headline always stays crisp.
 const FRAGMENTS: Fragment[] = [
-  { text: 'AIzaSyD-9xQ2kLmR7vT0pW3nE8', x: 4, y: 12, sev: 'HIGH', mobile: true },
+  { text: 'AIzaSyD-9xQ2...REDACTED', x: 4, y: 12, sev: 'HIGH', mobile: true },
   { text: 'android:debuggable="true"', x: 6, y: 30, sev: 'CRITICAL' },
   { text: 'sk_live_51MxKq8Ld2pZ...', x: 3, y: 50, sev: 'CRITICAL', mobile: true },
   { text: 'usesCleartextTraffic="true"', x: 7, y: 68, sev: 'HIGH' },
   { text: 'Access-Control-Allow-Origin: *', x: 4, y: 86, sev: 'MEDIUM', mobile: true },
   { text: 'classes2.dex → SecretKeySpec("k3y")', x: 77, y: 10, sev: 'HIGH', mobile: true },
-  { text: 'mongodb+srv://admin:p4ss@cl0', x: 80, y: 27, sev: 'CRITICAL' },
+  { text: 'mongodb+srv://***@cluster0', x: 80, y: 27, sev: 'CRITICAL' },
   { text: 'AES/ECB/PKCS5Padding', x: 83, y: 45, sev: 'MEDIUM', mobile: true },
   { text: 'X509TrustManager { /* trust all */ }', x: 76, y: 62, sev: 'CRITICAL' },
   { text: '/.env → 200 OK', x: 84, y: 80, sev: 'HIGH', mobile: true },
-  { text: 'ghp_7Rk2Lq0Vx9mN3tY8wB1z', x: 24, y: 5, sev: 'HIGH' },
+  { text: 'ghp_7Rk2Lq0Vx9mN...', x: 24, y: 5, sev: 'HIGH' },
   { text: 'exported="true" · no permission', x: 58, y: 4, sev: 'HIGH' },
   { text: 'jwt alg: "none"', x: 27, y: 93, sev: 'CRITICAL' },
   { text: 'main.js.map exposed', x: 60, y: 94, sev: 'MEDIUM' },
