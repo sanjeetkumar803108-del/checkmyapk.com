@@ -107,7 +107,7 @@ export const REFUND_POLICY_DOC: LegalDocument = {
     },
     {
       title: '5. Refund Processing Timeline',
-      body: 'Approved refunds are issued back to your original payment method through our merchant-of-record payment partner (such as Dodo Payments). Depending on your card issuer or bank, funds typically appear within 5–10 business days.',
+      body: 'Approved refunds are issued back to your original payment method through our merchant-of-record payment partner (such as Paddle). Depending on your card issuer or bank, funds typically appear within 5–10 business days.',
     },
     {
       title: '6. How to Request a Refund or Billing Help',

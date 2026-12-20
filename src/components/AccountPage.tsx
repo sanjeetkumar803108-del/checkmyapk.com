@@ -25,6 +25,7 @@ import type { AccountPlan, SavedScanEntry, UserAccount } from '../types/account'
 import { getPlanPolicy } from '../data/planPolicy';
 import { LEGAL_DOCS_BY_ID, type LegalDocId } from '../data/legalDocs';
 import { ContactUsForm } from './ContactUsForm';
+import { openPaddleCheckout } from '../lib/paddleCheckout';
 
 interface AccountPageProps {
   user: UserAccount;
@@ -127,20 +128,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         return;
       }
 
-      const res = await fetch('/api/billing/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ plan, billingCycle }),
+      await openPaddleCheckout({
+        plan: plan as 'pro' | 'agency',
+        billingCycle,
+        userId: user.id,
+        email: user.email,
       });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-        return;
-      }
-      setBillingError(data?.error || 'Could not launch Dodo Payments checkout. Please try again shortly.');
-    } catch {
-      setBillingError('Network error while contacting billing service.');
+    } catch (err: any) {
+      setBillingError(err?.message || 'Could not launch Paddle checkout. Please try again shortly.');
     } finally {
       setBusyPlan(null);
     }
@@ -616,7 +611,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 </div>
 
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Paid upgrades checkout securely via Dodo Payments. Switch back to Starter Free anytime.
+                  Paid upgrades checkout securely via Paddle. Switch back to Starter Free anytime.
                 </p>
               </div>
             </div>

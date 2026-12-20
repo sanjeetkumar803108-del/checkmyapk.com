@@ -120,7 +120,7 @@ export const PRIVACY_POLICY_SECTIONS: PrivacySectionItem[] = [
       'Firebase (Google): Authentication (Google OAuth), app analytics, and crash diagnostics where enabled.',
       'Google AdMob (when applicable in free mobile apps): Serves non-intrusive ads in accordance with Google Play Families & Ads policies.',
       'Google Gemini AI: Evaluates sanitized vulnerability metadata (never raw uploaded APK binaries or passwords) to generate remediation guidance.',
-      'Dodo Payments: Processes optional paid subscriptions securely without storing raw card numbers on our servers.',
+      'Paddle: Processes optional paid subscriptions securely without storing raw card numbers on our servers.',
     ],
   },
   {

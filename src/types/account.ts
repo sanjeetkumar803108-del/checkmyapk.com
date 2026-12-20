@@ -27,6 +27,8 @@ export interface UserAccount {
   billingStatus?: 'active' | 'past_due' | 'on_hold' | 'paused' | 'cancelled' | 'expired' | 'failed';
   dodoCustomerId?: string | null;
   dodoSubscriptionId?: string | null;
+  paddleCustomerId?: string | null;
+  paddleSubscriptionId?: string | null;
   isOwner?: boolean;
   dailyScansUsed: number;
   dailyScanLimit: number | null;

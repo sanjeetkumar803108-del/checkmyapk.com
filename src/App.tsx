@@ -48,6 +48,7 @@ import { SecurityReportDashboard } from './components/SecurityReportDashboard';
 import { AccountPage } from './components/AccountPage';
 import { HomepageSections } from './components/HomepageSections';
 import { PricingPage } from './components/PricingPage';
+import { openPaddleCheckout } from './lib/paddleCheckout';
 import {
   AboutPage,
   AppsPage,
@@ -597,7 +598,7 @@ export default function App() {
           const label = checkoutPlan === 'agency' ? 'Team & Agency' : 'Pro Security';
           setCheckoutBanner({
             type: 'success',
-            message: `Thank you! Your ${label} checkout is complete. Your plan & quotas activate automatically as soon as Dodo confirms the webhook.`,
+            message: `Thank you! Your ${label} checkout is complete. Your plan & quotas activate automatically as soon as Paddle confirms the webhook.`,
           });
         }
 
@@ -1110,35 +1111,31 @@ export default function App() {
     }, 60);
   };
 
-  const startDodoCheckout = async (
+  const startPaddleCheckout = async (
     plan: 'pro' | 'agency',
-    billingCycle: 'monthly' | 'annual' = 'monthly'
+    billingCycle: 'monthly' | 'annual' = 'monthly',
+    user: UserAccount | null = currentUser
   ) => {
+    if (!user) {
+      setPendingCheckout({ plan, billingCycle });
+      setAuthModalMode('register');
+      return;
+    }
     setCheckoutBusyPlan(plan);
     setCheckoutBanner(null);
     try {
-      const res = await fetch('/api/billing/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ plan, billingCycle }),
+      await openPaddleCheckout({
+        plan,
+        billingCycle,
+        userId: user.id,
+        email: user.email,
       });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-        return;
-      }
+    } catch (err: any) {
       setCheckoutBanner({
         type: 'error',
         message:
-          data?.error ||
-          'Online Dodo checkout could not be started right now. Please try again shortly.',
-      });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
-      setCheckoutBanner({
-        type: 'error',
-        message: 'Network error while initializing Dodo Payments checkout.',
+          err?.message ||
+          'Online Paddle checkout could not be started right now. Please try again shortly.',
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
@@ -1181,7 +1178,7 @@ export default function App() {
       return;
     }
 
-    await startDodoCheckout(plan, billingCycle);
+    await startPaddleCheckout(plan, billingCycle);
   };
 
   const handleLogout = async () => {
@@ -2905,7 +2902,7 @@ export default function App() {
             if (pendingCheckout) {
               const next = pendingCheckout;
               setPendingCheckout(null);
-              void startDodoCheckout(next.plan, next.billingCycle);
+              void startPaddleCheckout(next.plan, next.billingCycle, user);
             } else if (pendingScan) {
               const queued = pendingScan;
               setPendingScan(null);
