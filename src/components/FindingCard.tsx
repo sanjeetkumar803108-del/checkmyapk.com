@@ -596,6 +596,7 @@ export const FindingCard: React.FC<FindingCardProps> = ({
   const expanded = internalExpanded;
   const setExpanded = setInternalExpanded;
   const [copied, setCopied] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
 
   const preconfigured = getPreconfiguredFixes(finding.type, targetUrl);
   const availableTabs = Object.keys(preconfigured);
@@ -662,6 +663,22 @@ export const FindingCard: React.FC<FindingCardProps> = ({
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyFixPrompt = () => {
+    const promptLines = [
+      `Fix this security finding on ${targetUrl || 'my app'}:`,
+      `- Issue: ${finding.type} (${finding.severity}${finding.owaspRef ? ` · ${finding.owaspRef}` : ''})`,
+      `- Category: ${finding.category}`,
+      finding.proof ? `- Evidence: ${finding.proof}` : '',
+      `- Risk: ${finding.description}`,
+      finding.remediation ? `- Recommended fix: ${finding.remediation}` : '',
+      '',
+      'Please apply the minimal, production-safe fix and show the exact file diff.'
+    ].filter(Boolean);
+    navigator.clipboard.writeText(promptLines.join('\n'));
+    setPromptCopied(true);
+    setTimeout(() => setPromptCopied(false), 2000);
   };
 
   // 🤖 Trigger On-Demand AI Fix Doctor
@@ -794,10 +811,27 @@ export const FindingCard: React.FC<FindingCardProps> = ({
           {/* 2. Artifact Evidence */}
           {finding.proof && (
             <div className="space-y-1.5">
-              <span className="font-mono text-[10px] font-semibold uppercase text-slate-400 tracking-[0.12em] flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                Evidence
-              </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-mono text-[10px] font-semibold uppercase text-slate-400 tracking-[0.12em] flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                  Evidence
+                </span>
+                {!isPass && (
+                  <button
+                    type="button"
+                    onClick={handleCopyFixPrompt}
+                    className="h-6 px-2.5 rounded-md border border-white/10 hover:border-emerald-500/40 wb-surface-muted text-[10px] font-mono font-medium text-slate-300 hover:text-emerald-300 inline-flex items-center gap-1 transition-colors cursor-pointer no-print"
+                    title="Copy ready-to-paste fix prompt for Cursor, Copilot, or VS Code"
+                  >
+                    {promptCopied ? (
+                      <Check className="w-3 h-3 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3 h-3 text-emerald-400" />
+                    )}
+                    <span>{promptCopied ? 'Prompt Copied!' : 'Copy Fix Prompt'}</span>
+                  </button>
+                )}
+              </div>
               <div className="wb-ide-evidence border border-white/10 rounded-lg p-3 font-mono text-[11px] text-cyan-400 break-all select-all">
                 {finding.proof}
               </div>

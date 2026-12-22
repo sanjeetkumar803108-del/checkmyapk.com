@@ -9,6 +9,8 @@ export interface ElfBinaryAudit {
   nx: boolean;
   stackCanary: boolean;
   relro: 'FULL' | 'PARTIAL' | 'NONE';
+  pageSizeAligned16Kb: boolean | null;
+  minLoadAlign: number | null;
 }
 
 export interface NativeElfSummary {
@@ -115,6 +117,7 @@ function parseElfBinary(fileName: string, baseName: string, abi: string, buf: Bu
   let nx = true; // Modern Android defaults non-executable unless PT_GNU_STACK sets PF_X
   let hasRelro = false;
   let hasBindNow = false;
+  let minLoadAlign: number | null = null;
 
   if (phOff > 0 && phEntSize >= (archBits === 64 ? 56 : 32) && phNum > 0 && phNum < 256) {
     for (let i = 0; i < phNum; i++) {
@@ -126,7 +129,12 @@ function parseElfBinary(fileName: string, baseName: string, abi: string, buf: Bu
       const pOffset = archBits === 64 ? readU64AsNumber(buf, off + 8) : buf.readUInt32LE(off + 4);
       const pFilesz = archBits === 64 ? readU64AsNumber(buf, off + 32) : buf.readUInt32LE(off + 16);
 
-      if (pType === 0x6474e551) { // PT_GNU_STACK
+      if (pType === 1 && archBits === 64) { // PT_LOAD alignment (Android 15+ 16 KB page-size rule)
+        const pAlign = readU64AsNumber(buf, off + 48);
+        if (pAlign > 0 && (minLoadAlign === null || pAlign < minLoadAlign)) {
+          minLoadAlign = pAlign;
+        }
+      } else if (pType === 0x6474e551) { // PT_GNU_STACK
         if ((pFlags & 0x1) !== 0) { // PF_X set
           nx = false;
         }
@@ -157,6 +165,9 @@ function parseElfBinary(fileName: string, baseName: string, abi: string, buf: Bu
   const relro: ElfBinaryAudit['relro'] = !hasRelro ? 'NONE' : hasBindNow ? 'FULL' : 'PARTIAL';
   const stackCanary = buf.includes('__stack_chk_fail') || buf.includes('__stack_chk_guard');
 
+  const pageSizeAligned16Kb: boolean | null =
+    archBits === 64 && minLoadAlign !== null ? minLoadAlign >= 0x4000 : null;
+
   return {
     fileName,
     baseName,
@@ -167,7 +178,9 @@ function parseElfBinary(fileName: string, baseName: string, abi: string, buf: Bu
     pie,
     nx,
     stackCanary,
-    relro
+    relro,
+    pageSizeAligned16Kb,
+    minLoadAlign
   };
 }
 
@@ -254,6 +267,35 @@ export function scanNativeElfLibraries(
 
   const appLibs = libraries.filter(l => !l.isThirdPartyRuntime && l.baseName.toLowerCase() !== 'libapp.so');
   const hardeningWeakCount = findings.length;
+
+  // Android 15+ Google Play 16 KB page-size alignment check on 64-bit native ELF binaries
+  const libs64 = libraries.filter(l => l.archBits === 64 && l.minLoadAlign !== null);
+  const unaligned16Kb = libs64.filter(l => l.pageSizeAligned16Kb === false);
+  if (unaligned16Kb.length > 0) {
+    const sample = unaligned16Kb
+      .slice(0, 6)
+      .map(l => `${l.baseName} (${Math.round((l.minLoadAlign || 0) / 1024)} KB)`)
+      .join(', ');
+    findings.push({
+      category: 'Play Console Compatibility',
+      type: `16 KB Page-Size Alignment Missing (${unaligned16Kb.length} Native Lib${unaligned16Kb.length > 1 ? 's' : ''})`,
+      severity: 'MEDIUM',
+      proof: `64-bit ELF PT_LOAD alignment < 16 KB (0x4000): ${sample}${unaligned16Kb.length > 6 ? ` +${unaligned16Kb.length - 6} more` : ''}`,
+      description: 'Google Play requires 64-bit native libraries (.so) targeting Android 15+ to use 16 KB ELF segment alignment. Unaligned binaries can fail to install on 16 KB devices or trigger Play Console release warnings.',
+      remediation: 'Upgrade Android Gradle Plugin (8.5.1+), NDK (r27+), and third-party native SDKs, or pass -Wl,-z,max-page-size=16384 in linker flags.',
+      owaspRef: 'MASVS-CODE-2'
+    });
+  } else if (libs64.length > 0) {
+    findings.push({
+      category: 'Play Console Compatibility',
+      type: `16 KB Native Page-Size Alignment Verified (${libs64.length} Libs)`,
+      severity: 'PASS',
+      proof: `All ${libs64.length} audited 64-bit ELF shared libraries have PT_LOAD p_align >= 16 KB (0x4000).`,
+      description: '64-bit native binaries satisfy Google Play Android 15+ 16 KB memory page-size alignment requirements.',
+      remediation: 'Keep NDK r27+ and AGP 8.5.1+ configured for future native dependency upgrades.',
+      owaspRef: 'MASVS-CODE-2'
+    });
+  }
 
   if (libraries.length > 0 && hardeningWeakCount === 0 && appLibs.length > 0) {
     findings.push({

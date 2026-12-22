@@ -27,7 +27,7 @@ export const PLAN_POLICIES: Record<AccountPlan, PlanPolicy> = {
     name: 'Starter',
     monthlyPriceUsd: 0,
     annualMonthlyPriceUsd: 0,
-    monthlyUniqueTargets: 2,
+    monthlyUniqueTargets: 1,
     maxRescansPerTarget: 3,
     dailySafetyScanCap: 10,
     maxApkMb: 25,

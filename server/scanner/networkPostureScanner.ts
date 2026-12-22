@@ -81,6 +81,41 @@ async function resolveTxtRecordsSafe(name: string): Promise<{ ok: boolean; recor
   }
 }
 
+async function resolveCaaRecordsSafe(name: string): Promise<{ ok: boolean; records: string[] }> {
+  const mapCaa = (rows: dns.CaaRecord[]) =>
+    rows
+      .map((r) => String(r.issue || r.issuewild || r.iodef || '').trim())
+      .filter(Boolean);
+
+  const tryResolve = async (fn: () => Promise<dns.CaaRecord[]>) => {
+    const res = await Promise.race([
+      fn(),
+      new Promise<dns.CaaRecord[]>((_, reject) => setTimeout(() => reject(new Error('DNS CAA timeout')), 2200))
+    ]);
+    return mapCaa(res);
+  };
+
+  try {
+    return { ok: true, records: await tryResolve(() => dns.promises.resolveCaa(name)) };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    if (code === 'ENODATA' || code === 'ENOTFOUND') {
+      return { ok: true, records: [] };
+    }
+    try {
+      const publicResolver = new dns.promises.Resolver();
+      publicResolver.setServers(['1.1.1.1', '8.8.8.8']);
+      return { ok: true, records: await tryResolve(() => publicResolver.resolveCaa(name)) };
+    } catch (fallbackErr: any) {
+      const fCode = String(fallbackErr?.code || '');
+      if (fCode === 'ENODATA' || fCode === 'ENOTFOUND') {
+        return { ok: true, records: [] };
+      }
+      return { ok: false, records: [] };
+    }
+  }
+}
+
 export async function probeDynamicCorsReflection(targetUrl: string): Promise<{
   reflected: 'critical' | 'high' | 'none';
   finding: PostureFinding;
@@ -243,6 +278,16 @@ export async function inspectTlsCertificate(parsedUrl: URL): Promise<{
               description: 'Certificate is close to expiration and risks imminent HTTPS outage.',
               remediation: 'Verify automated certificate renewal (Certbot/Cloudflare/Vercel) immediately.'
             });
+          } else if (daysRemaining !== null && daysRemaining < 30) {
+            findings.push({
+              category: 'Transport Encryption (TLS)',
+              type: `SSL/TLS Certificate Renews Within 30 Days (${daysRemaining}d Left)`,
+              severity: 'MEDIUM',
+              owaspRef: 'OWASP-A02',
+              proof: `Certificate expires in ${daysRemaining} day(s) (${cert.valid_to}, issuer: ${issuer}).`,
+              description: 'Certificate has less than 30 days left. Confirm auto-renewal is working before outage risk.',
+              remediation: 'Check Certbot/Cloudflare/Render SSL auto-renewal logs and set renewal alerts.'
+            });
           } else if (findings.length === 0) {
             findings.push({
               category: 'Transport Encryption (TLS)',
@@ -347,6 +392,34 @@ export async function inspectDnsEmailPosture(hostname: string): Promise<{
       description: 'Domain publishes both SPF authorization and enforced DMARC anti-phishing policies.',
       remediation: 'Continue monitoring DMARC aggregate (rua) reports.'
     });
+  }
+
+  // Real DNS CAA check (controls which CAs are allowed to issue SSL certs for the domain)
+  try {
+    const caaRes = await resolveCaaRecordsSafe(apexHost);
+    if (caaRes.ok && caaRes.records.length > 0) {
+      findings.push({
+        category: 'Domain & Email Anti-Spoofing (DNS)',
+        type: 'DNS CAA Record Enforced (Certificate Authority Lock)',
+        severity: 'PASS',
+        owaspRef: 'OWASP-A02',
+        proof: `CAA on ${apexHost}: ${caaRes.records.slice(0, 4).join(', ')}`,
+        description: 'Domain restricts which Certificate Authorities are permitted to issue TLS certificates.',
+        remediation: 'Keep CAA records aligned when migrating SSL providers.'
+      });
+    } else if (caaRes.ok) {
+      findings.push({
+        category: 'Domain & Email Anti-Spoofing (DNS)',
+        type: 'Missing DNS CAA Record',
+        severity: 'LOW',
+        owaspRef: 'OWASP-A02',
+        proof: `No CAA DNS record published for ${apexHost}.`,
+        description: 'Without a CAA record, any public Certificate Authority could technically issue certificates for this domain if domain validation is ever hijacked.',
+        remediation: `Add a CAA DNS record on ${apexHost}, e.g.: 0 issue "letsencrypt.org" (or your SSL provider).`
+      });
+    }
+  } catch {
+    // Ignore transient DNS lookup issues
   }
 
   return { spfPresent, dmarcPolicy, findings };

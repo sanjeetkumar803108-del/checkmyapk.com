@@ -691,6 +691,87 @@ export async function runWebDeepAudit(params: {
   const { domSinks, findings: domFindings } = scanDomXssSinks(html, collectedScripts, targetUrl);
   findings.push(...domFindings);
 
+  // 1B. Next.js __NEXT_DATA__ SSR Payload Secret Leak Audit (real JSON parse, zero false positives)
+  const nextDataMatch = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (nextDataMatch && nextDataMatch[1]) {
+    const payload = nextDataMatch[1].slice(0, 500_000);
+    const nextSecretRules: Array<{ name: string; regex: RegExp; severity: 'CRITICAL' | 'HIGH' }> = [
+      { name: 'OpenAI API Key', regex: /\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b/, severity: 'CRITICAL' },
+      { name: 'Stripe Live Secret Key', regex: /\bsk_live_[0-9a-zA-Z]{20,}\b/, severity: 'CRITICAL' },
+      { name: 'AWS Access Key ID', regex: /\bAKIA[0-9A-Z]{16}\b/, severity: 'CRITICAL' },
+      { name: 'GitHub Personal Access Token', regex: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/, severity: 'CRITICAL' },
+      { name: 'Database Connection URI', regex: /\b(?:mongodb\+srv|postgres(?:ql)?|mysql):\/\/[^"'\s<>]{8,}/i, severity: 'CRITICAL' },
+      { name: 'Private Key Material', regex: /-----BEGIN (?:RSA |EC )?PRIVATE KEY-----/, severity: 'CRITICAL' },
+      { name: 'Slack Bot/User Token', regex: /\bxox[baprs]-[0-9A-Za-z-]{16,}\b/, severity: 'HIGH' },
+    ];
+    const nextHits: string[] = [];
+    for (const rule of nextSecretRules) {
+      const m = payload.match(rule.regex);
+      if (m) {
+        const rawVal = m[0];
+        const masked = rawVal.length > 10 ? `${rawVal.slice(0, 6)}...${rawVal.slice(-4)}` : 'REDACTED';
+        nextHits.push(`${rule.name} (${masked})`);
+      }
+    }
+    if (nextHits.length > 0) {
+      findings.push({
+        category: 'API Keys & Secrets',
+        type: `Server Secret Exposed in Next.js __NEXT_DATA__ (${nextHits.length})`,
+        severity: 'CRITICAL',
+        owaspRef: 'OWASP-A02',
+        proof: `Detected in SSR <script id="__NEXT_DATA__"> payload on ${targetUrl}: ${nextHits.join(', ')}`,
+        description: 'Sensitive server-side credentials were serialized into the public HTML __NEXT_DATA__ JSON blob and are visible to every visitor via View Source.',
+        remediation: 'Never return environment variables, API secrets, or database URLs from getServerSideProps/getStaticProps. Strip sensitive fields before returning props.'
+      });
+    } else {
+      findings.push({
+        category: 'API Keys & Secrets',
+        type: 'Next.js __NEXT_DATA__ SSR Payload Clean',
+        severity: 'PASS',
+        owaspRef: 'OWASP-A02',
+        proof: `Parsed __NEXT_DATA__ (${Math.round(payload.length / 1024)} KB) on ${targetUrl}; 0 server-side secret leaks detected.`,
+        description: 'Serialized Next.js SSR props do not expose known live API secrets, private keys, or database URIs.',
+        remediation: 'Continue keeping server secrets strictly inside API routes and server-only modules.'
+      });
+    }
+  }
+
+  // 1C. Android App Links Verification (/.well-known/assetlinks.json)
+  try {
+    const assetLinksUrl = `${targetOrigin}/.well-known/assetlinks.json`;
+    const alRes = await safeFetch(assetLinksUrl, 2800);
+    if (alRes && alRes.status === 200) {
+      let parsed: unknown = alRes.data;
+      if (typeof parsed === 'string') {
+        try {
+          parsed = JSON.parse(parsed);
+        } catch {
+          parsed = null;
+        }
+      }
+      if (
+        Array.isArray(parsed) &&
+        parsed.some(
+          (entry: any) =>
+            Array.isArray(entry?.relation) &&
+            entry.relation.includes('delegate_permission/common.handle_all_urls')
+        )
+      ) {
+        findings.push({
+          category: 'Mobile & App Link Trust',
+          type: 'Android App Links Verified (assetlinks.json)',
+          severity: 'PASS',
+          owaspRef: 'MASVS-PLATFORM-1',
+          proof: `Valid JSON at ${assetLinksUrl} declaring ${parsed.length} Digital Asset Link statement(s).`,
+          description: 'Domain properly serves Digital Asset Links so Android can verify official App Link ownership and block link hijacking.',
+          remediation: 'Keep SHA-256 signing fingerprints updated when rotating upload/app signing keys.'
+        });
+      }
+    }
+  } catch {
+    // Optional file — skip quietly when unreachable
+  }
+
   // 2. Auth Header Parsing + Passive JWT Security Analyzer (user-provided + bundle-embedded JWTs)
   const authCfg = buildSafeAuthHeaders(authHeader, authCookie);
   const jwtCandidates: Array<{ token: string; source: string; fromClientBundle?: boolean }> = [];

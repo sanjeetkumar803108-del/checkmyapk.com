@@ -73,7 +73,7 @@ export const TERMS_OF_SERVICE_DOC: LegalDocument = {
     },
     {
       title: '5. Subscription Plans, Quotas & Billing Availability',
-      body: 'Starter accounts allow up to 2 unique apps/sites per month (max 3 scans per target, 25MB APK). Pro Security allows 15 unique apps/sites per month with unlimited fair-use re-scans (75MB APK), and Team & Agency allows 60 unique apps/sites per month with unlimited fair-use re-scans (150MB APK, CI/CD API tokens, and priority queue). CheckMyAPK may adjust fair-use safeguards to preserve platform stability.',
+      body: 'Starter accounts allow up to 1 unique app/site per month (max 3 scans per target, 25MB APK). Pro Security allows 15 unique apps/sites per month with unlimited fair-use re-scans (75MB APK), and Team & Agency allows 60 unique apps/sites per month with unlimited fair-use re-scans (150MB APK, CI/CD API tokens, and priority queue). CheckMyAPK may adjust fair-use safeguards to preserve platform stability.',
     },
     {
       title: '6. Limitation of Liability & Contact',

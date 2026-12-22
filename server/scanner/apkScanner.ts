@@ -1311,6 +1311,50 @@ export async function scanApkBuffer(apkBuffer: Buffer, fileName: string): Promis
     });
   }
 
+  // ── AUDIT 7B: Accidentally Bundled Private Keys, Keystores & Secret Files ──
+  const bundledSecretFiles: string[] = [];
+  for (const name of fileNames) {
+    const lower = name.toLowerCase();
+    const base = lower.split('/').pop() || lower;
+    if (lower.startsWith('meta-inf/')) continue; // Ignore standard APK signing certificates
+    if (base === 'cacerts.bks' || base === 'cacert.pem' || base === 'root.pem' || base === 'roots.pem') continue;
+
+    const isSensitiveFile =
+      /\.(?:jks|keystore|p12|pfx|key)$/.test(base) ||
+      base === '.env' ||
+      base.startsWith('.env.') ||
+      base === 'id_rsa' ||
+      base === 'id_ed25519' ||
+      base === 'serviceaccountkey.json' ||
+      base === 'service-account.json' ||
+      base === 'credentials.json' ||
+      /^firebase-adminsdk.*\.json$/.test(base);
+
+    if (isSensitiveFile) {
+      bundledSecretFiles.push(name);
+    }
+  }
+
+  if (bundledSecretFiles.length > 0) {
+    findings.push({
+      category: 'Binary & Signing Security',
+      type: `Sensitive Secret / Keystore File Bundled in APK (${bundledSecretFiles.length})`,
+      severity: 'CRITICAL',
+      proof: `Found packaged secret file(s): ${bundledSecretFiles.slice(0, 6).join(', ')}${bundledSecretFiles.length > 6 ? ` +${bundledSecretFiles.length - 6} more` : ''}`,
+      description: 'Keystore files (.jks/.keystore/.p12), private keys, .env configs, or Firebase Admin service account JSON files were shipped inside the APK. Anyone can unzip the APK and extract them in seconds.',
+      remediation: 'Remove these files from assets/ and res/, rotate all leaked credentials immediately, and add *.jks, *.keystore, .env*, and *adminsdk*.json to .gitignore and Gradle packaging excludes.'
+    });
+  } else {
+    findings.push({
+      category: 'Binary & Signing Security',
+      type: 'No Bundled Keystores or .env Secret Files',
+      severity: 'PASS',
+      proof: `Checked ${fileNames.length} packaged APK entries; no .jks, .keystore, .p12, private .key, .env, or service-account JSON files detected.`,
+      description: 'Release archive does not contain accidentally bundled signing keystores, private keys, or environment secret files.',
+      remediation: 'Continue keeping signing keys and server credentials strictly outside app/assets/.'
+    });
+  }
+
   // ── AUDIT 8: Exported Components & IPC Attack Surface ──
   const exportedSummary: ExportedComponentsSummary = {
     totalExported: 0,

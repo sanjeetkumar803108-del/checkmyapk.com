@@ -213,7 +213,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                 <span>Free &amp; Pro Plans</span>
               </div>
               <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
-                Start free with 2 apps/month. Upgrade to Pro for copy-paste patches and 75 MB APKs.
+                Start free with 1 app or site/month. Upgrade to Pro for copy-paste patches and 75 MB APKs.
               </p>
             </div>
             <div>
