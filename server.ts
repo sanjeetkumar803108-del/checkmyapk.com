@@ -1,4 +1,5 @@
 
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -86,7 +87,9 @@ import {
 } from './server/billing/paddlePayments.ts';
 import {
   ensureScanStatsHydrated,
+  getDurableGuestQuotaCount,
   getLiveScanStats,
+  incrementDurableGuestQuota,
   recordCompletedScan,
   subscribeScanStats,
 } from './server/stats/scanStatsStore.ts';
@@ -544,6 +547,10 @@ const upload = multer({
 });
 
 function getClientIp(req: express.Request): string {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) {
+    return cfIp.trim();
+  }
   const xff = req.headers['x-forwarded-for'];
   if (typeof xff === 'string' && xff.trim()) {
     return xff.split(',')[0].trim();
@@ -878,36 +885,52 @@ app.get('/api/domain-verify/challenge', (req, res) => {
   }
 });
 
-// 🛡️ Guest Web Scan Daily Quota (in-memory per IP, UTC day bucket + kill-switch env)
-const guestWebScanDailyMap = new Map<string, { date: string; count: number }>();
+// 🛡️ Guest Web Scan Daily Quota (Upstash Redis + HttpOnly Cookie + Cloudflare IP + kill-switch env)
+const GUEST_QUOTA_COOKIE = 'cma_guest_day';
 
 function getGuestScanPolicy(): { enabled: boolean; dailyLimit: number } {
   const rawEnabled = String(process.env.ALLOW_GUEST_WEB_SCAN ?? 'true').trim().toLowerCase();
   const enabled = rawEnabled !== 'false' && rawEnabled !== '0' && rawEnabled !== 'off';
-  const rawLimit = Number(process.env.GUEST_DAILY_WEB_SCAN_LIMIT ?? 2);
-  const dailyLimit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(20, Math.floor(rawLimit)) : 2;
+  const rawLimit = Number(process.env.GUEST_DAILY_WEB_SCAN_LIMIT ?? 1);
+  const dailyLimit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(20, Math.floor(rawLimit)) : 1;
   return { enabled, dailyLimit };
 }
 
-function getGuestScansUsedToday(ip: string): { date: string; used: number } {
-  const today = new Date().toISOString().slice(0, 10);
-  const existing = guestWebScanDailyMap.get(ip);
-  if (!existing || existing.date !== today) return { date: today, used: 0 };
-  return { date: today, used: existing.count };
+function hashQuotaId(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24);
 }
 
-function recordGuestWebScan(ip: string): { date: string; used: number } {
-  const today = new Date().toISOString().slice(0, 10);
-  // Periodically prune stale date entries to keep memory tiny
-  if (guestWebScanDailyMap.size > 5000) {
-    for (const [key, val] of guestWebScanDailyMap.entries()) {
-      if (val.date !== today) guestWebScanDailyMap.delete(key);
+function parseCookieValue(cookieHeader: string | undefined, name: string): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
     }
   }
-  const current = getGuestScansUsedToday(ip);
-  const next = { date: today, count: current.used + 1 };
-  guestWebScanDailyMap.set(ip, next);
-  return { date: today, used: next.count };
+  return null;
+}
+
+function getGuestCookieCountToday(req: express.Request, today: string): { token: string; count: number } {
+  const raw = parseCookieValue(req.headers.cookie, GUEST_QUOTA_COOKIE);
+  if (raw) {
+    const [datePart, countPart, tokenPart] = raw.split(':');
+    if (tokenPart && tokenPart.length >= 12) {
+      const count = datePart === today ? Math.max(0, Math.floor(Number(countPart) || 0)) : 0;
+      return { token: tokenPart, count };
+    }
+  }
+  return { token: crypto.randomBytes(12).toString('hex'), count: 0 };
+}
+
+function setGuestQuotaCookie(res: express.Response, req: express.Request, today: string, count: number, token: string) {
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').includes('https');
+  const val = encodeURIComponent(`${today}:${count}:${token}`);
+  res.append(
+    'Set-Cookie',
+    `${GUEST_QUOTA_COOKIE}=${val}; Path=/; Max-Age=172800; HttpOnly; SameSite=Lax${isHttps ? '; Secure' : ''}`
+  );
 }
 
 // 🛡️ MAIN SCANNER API ENDPOINT
@@ -924,7 +947,11 @@ app.post('/api/scan', async (req, res) => {
   const uid = getAuthenticatedUserId(req);
   const isAuthenticated = Boolean(uid && getAccountById(uid));
   const guestPolicy = getGuestScanPolicy();
+  const todayUtc = new Date().toISOString().slice(0, 10);
   let guestScansRemaining: number | null = null;
+  let guestIpKey: string | null = null;
+  let guestCookieKey: string | null = null;
+  let guestCookieToken: string | null = null;
 
   if (!isAuthenticated) {
     if (!guestPolicy.enabled) {
@@ -933,14 +960,33 @@ app.post('/api/scan', async (req, res) => {
         code: 'AUTH_REQUIRED',
       });
     }
-    const { used } = getGuestScansUsedToday(clientIp);
-    if (used >= guestPolicy.dailyLimit) {
+
+    const cookieState = getGuestCookieCountToday(req, todayUtc);
+    guestCookieToken = cookieState.token;
+    guestIpKey = `checkmyapk:guest:ip:${todayUtc}:${hashQuotaId(clientIp)}`;
+    guestCookieKey = `checkmyapk:guest:ck:${todayUtc}:${hashQuotaId(cookieState.token)}`;
+
+    const [ipUsed, cookieRedisUsed] = await Promise.all([
+      getDurableGuestQuotaCount(guestIpKey),
+      getDurableGuestQuotaCount(guestCookieKey),
+    ]);
+    const effectiveUsed = Math.max(ipUsed, cookieRedisUsed, cookieState.count);
+
+    if (effectiveUsed >= guestPolicy.dailyLimit) {
       return res.status(429).json({
-        error: `Free guest limit reached (${guestPolicy.dailyLimit}/${guestPolicy.dailyLimit} today). Sign in free for more audits & saved history.`,
+        error: `Free guest limit reached (${guestPolicy.dailyLimit}/${guestPolicy.dailyLimit} today). Sign in free to continue auditing.`,
         code: 'GUEST_LIMIT_REACHED',
       });
     }
-    guestScansRemaining = Math.max(0, guestPolicy.dailyLimit - used - 1);
+
+    // Reserve quota atomically BEFORE scanning so parallel tabs / refreshes cannot bypass it
+    const [newIpCount, newCkCount] = await Promise.all([
+      incrementDurableGuestQuota(guestIpKey),
+      incrementDurableGuestQuota(guestCookieKey),
+    ]);
+    const reservedCount = Math.max(newIpCount, newCkCount, effectiveUsed + 1);
+    setGuestQuotaCookie(res, req, todayUtc, reservedCount, cookieState.token);
+    guestScansRemaining = Math.max(0, guestPolicy.dailyLimit - reservedCount);
   }
 
   const activePlan = isAuthenticated ? getAccountPlanById(uid!) : 'free';
@@ -1244,9 +1290,8 @@ app.post('/api/scan', async (req, res) => {
     finalReport.aiExecutiveSummary = aiSummary;
 
     if (!isAuthenticated) {
-      const updatedGuest = recordGuestWebScan(clientIp);
       console.log(
-        `[GuestScan] ip=${clientIp} target=${targetUrl} used=${updatedGuest.used}/${guestPolicy.dailyLimit} date=${updatedGuest.date} score=${finalReport.score}`
+        `[GuestScan] ip=${clientIp} target=${targetUrl} remaining=${guestScansRemaining}/${guestPolicy.dailyLimit} date=${todayUtc} score=${finalReport.score}`
       );
     }
 

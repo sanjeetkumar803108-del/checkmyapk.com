@@ -457,3 +457,39 @@ export function subscribeScanStats(listener: StatsListener): () => void {
     listeners.delete(listener);
   };
 }
+
+// 🛡️ Persistent Guest Quota Helper (survives page refresh, restarts & redeploys)
+const memoryGuestQuotaMap = new Map<string, number>();
+
+export async function getDurableGuestQuotaCount(key: string): Promise<number> {
+  const local = memoryGuestQuotaMap.get(key) ?? 0;
+  const cfg = getUpstashConfig();
+  if (!cfg) return local;
+
+  const res = await runUpstashPipeline([['GET', key]]);
+  const remote = res ? parseNonNegInt(res[0]?.result) : 0;
+  const merged = Math.max(local, remote);
+  memoryGuestQuotaMap.set(key, merged);
+  return merged;
+}
+
+export async function incrementDurableGuestQuota(key: string, ttlSeconds = 172800): Promise<number> {
+  // Prune memory map if unusually large
+  if (memoryGuestQuotaMap.size > 10000) {
+    memoryGuestQuotaMap.clear();
+  }
+  const nextLocal = (memoryGuestQuotaMap.get(key) ?? 0) + 1;
+  memoryGuestQuotaMap.set(key, nextLocal);
+
+  const cfg = getUpstashConfig();
+  if (!cfg) return nextLocal;
+
+  const res = await runUpstashPipeline([
+    ['INCR', key],
+    ['EXPIRE', key, ttlSeconds],
+  ]);
+  const remote = res ? parseNonNegInt(res[0]?.result) : 0;
+  const merged = Math.max(nextLocal, remote);
+  memoryGuestQuotaMap.set(key, merged);
+  return merged;
+}
