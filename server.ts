@@ -17,6 +17,7 @@ import { runNetworkPostureAudit } from './server/scanner/networkPostureScanner.t
 import { auditCloudStorageBuckets } from './server/scanner/cloudStorageAuditor.ts';
 import { extractNpmVersionsFromWebAssets, queryOsvCveDatabase } from './server/scanner/osvCveScanner.ts';
 import {
+  buildDeterministicWebSummary,
   generateAiSecuritySummary,
   generateVulnerabilityDeepFix,
   generateAiMobileAssessment,
@@ -84,6 +85,7 @@ import {
   unwrapPaddleWebhook,
 } from './server/billing/paddlePayments.ts';
 import {
+  ensureScanStatsHydrated,
   getLiveScanStats,
   recordCompletedScan,
   subscribeScanStats,
@@ -595,9 +597,10 @@ function detectTechnologies(html: string, headers: Record<string, any>): string[
 }
 
 // 📊 Live Real-Time Scan Counter API + SSE Stream (100% real persisted counts)
-app.get('/api/stats/scans', (_req, res) => {
+app.get('/api/stats/scans', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  return res.json(getLiveScanStats());
+  const stats = await ensureScanStatsHydrated();
+  return res.json(stats);
 });
 
 app.get('/api/stats/scans/stream', (req, res) => {
@@ -616,6 +619,7 @@ app.get('/api/stats/scans/stream', (req, res) => {
   };
 
   pushSnapshot(getLiveScanStats());
+  void ensureScanStatsHydrated();
   const unsubscribe = subscribeScanStats(pushSnapshot);
   const heartbeat = setInterval(() => {
     try {
@@ -874,6 +878,38 @@ app.get('/api/domain-verify/challenge', (req, res) => {
   }
 });
 
+// 🛡️ Guest Web Scan Daily Quota (in-memory per IP, UTC day bucket + kill-switch env)
+const guestWebScanDailyMap = new Map<string, { date: string; count: number }>();
+
+function getGuestScanPolicy(): { enabled: boolean; dailyLimit: number } {
+  const rawEnabled = String(process.env.ALLOW_GUEST_WEB_SCAN ?? 'true').trim().toLowerCase();
+  const enabled = rawEnabled !== 'false' && rawEnabled !== '0' && rawEnabled !== 'off';
+  const rawLimit = Number(process.env.GUEST_DAILY_WEB_SCAN_LIMIT ?? 2);
+  const dailyLimit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(20, Math.floor(rawLimit)) : 2;
+  return { enabled, dailyLimit };
+}
+
+function getGuestScansUsedToday(ip: string): { date: string; used: number } {
+  const today = new Date().toISOString().slice(0, 10);
+  const existing = guestWebScanDailyMap.get(ip);
+  if (!existing || existing.date !== today) return { date: today, used: 0 };
+  return { date: today, used: existing.count };
+}
+
+function recordGuestWebScan(ip: string): { date: string; used: number } {
+  const today = new Date().toISOString().slice(0, 10);
+  // Periodically prune stale date entries to keep memory tiny
+  if (guestWebScanDailyMap.size > 5000) {
+    for (const [key, val] of guestWebScanDailyMap.entries()) {
+      if (val.date !== today) guestWebScanDailyMap.delete(key);
+    }
+  }
+  const current = getGuestScansUsedToday(ip);
+  const next = { date: today, count: current.used + 1 };
+  guestWebScanDailyMap.set(ip, next);
+  return { date: today, used: next.count };
+}
+
 // 🛡️ MAIN SCANNER API ENDPOINT
 app.post('/api/scan', async (req, res) => {
   const clientIp = getClientIp(req);
@@ -886,13 +922,28 @@ app.post('/api/scan', async (req, res) => {
   }
 
   const uid = getAuthenticatedUserId(req);
-  if (!uid || !getAccountById(uid)) {
-    return res.status(401).json({
-      error: 'Please sign in to run a Website & API security audit.',
-      code: 'AUTH_REQUIRED',
-    });
+  const isAuthenticated = Boolean(uid && getAccountById(uid));
+  const guestPolicy = getGuestScanPolicy();
+  let guestScansRemaining: number | null = null;
+
+  if (!isAuthenticated) {
+    if (!guestPolicy.enabled) {
+      return res.status(401).json({
+        error: 'Please sign in to run a Website & API security audit.',
+        code: 'AUTH_REQUIRED',
+      });
+    }
+    const { used } = getGuestScansUsedToday(clientIp);
+    if (used >= guestPolicy.dailyLimit) {
+      return res.status(429).json({
+        error: `Free guest limit reached (${guestPolicy.dailyLimit}/${guestPolicy.dailyLimit} today). Sign in free for more audits & saved history.`,
+        code: 'GUEST_LIMIT_REACHED',
+      });
+    }
+    guestScansRemaining = Math.max(0, guestPolicy.dailyLimit - used - 1);
   }
-  const activePlan = getAccountPlanById(uid);
+
+  const activePlan = isAuthenticated ? getAccountPlanById(uid!) : 'free';
   const policy = getPlanPolicy(activePlan);
 
   const startTime = Date.now();
@@ -1169,18 +1220,35 @@ app.post('/api/scan', async (req, res) => {
     log(`Computing formal vulnerability deduction score...`);
     const finalReport = computeSecurityScore(targetUrl, allFindings);
 
-    // Step 5: Gemini Neural Security Analysis
-    log(`Invoking Gemini Neural Engine for compound threat synthesis...`);
-    const aiSummary = await generateAiSecuritySummary(
-      targetUrl,
-      allFindings,
-      {
+    // Step 5: Summary (Skip Gemini API tokens for guest scans — zero AI cost!)
+    let aiSummary: string;
+    if (!isAuthenticated) {
+      log(`Generating deterministic summary (guest scan — zero AI token cost)...`);
+      aiSummary = buildDeterministicWebSummary(targetUrl, allFindings, {
         serverHeader: headers['server'] ? String(headers['server']) : undefined,
         scriptsCount: scriptUrls.length,
         detectedTech
-      }
-    );
+      });
+    } else {
+      log(`Invoking Gemini Neural Engine for compound threat synthesis...`);
+      aiSummary = await generateAiSecuritySummary(
+        targetUrl,
+        allFindings,
+        {
+          serverHeader: headers['server'] ? String(headers['server']) : undefined,
+          scriptsCount: scriptUrls.length,
+          detectedTech
+        }
+      );
+    }
     finalReport.aiExecutiveSummary = aiSummary;
+
+    if (!isAuthenticated) {
+      const updatedGuest = recordGuestWebScan(clientIp);
+      console.log(
+        `[GuestScan] ip=${clientIp} target=${targetUrl} used=${updatedGuest.used}/${guestPolicy.dailyLimit} date=${updatedGuest.date} score=${finalReport.score}`
+      );
+    }
 
     const totalDuration = ((Date.now() - startTime) / 1000).toFixed(2);
     log(`Audit successfully concluded in ${totalDuration}s. Final Grade: ${finalReport.grade} (${finalReport.score}/100)`);
@@ -1188,6 +1256,8 @@ app.post('/api/scan', async (req, res) => {
     // Attach deep telemetry
     const enrichedResponse = {
       ...finalReport,
+      isGuestScan: !isAuthenticated,
+      guestScansRemaining,
       attackChains,
       webDeepSurface: webDeepResult.surface,
       networkPosture: networkPostureResult.posture,
@@ -1848,6 +1918,7 @@ async function startServer() {
   }
 
   app.listen(Number(PORT), '0.0.0.0', () => {
+    void ensureScanStatsHydrated();
     console.log(`\n======================================================`);
     console.log(`🛡️  CheckMyAPK.com Scanner is live on: http://localhost:${PORT}`);
     console.log(`======================================================\n`);

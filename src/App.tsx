@@ -1489,19 +1489,13 @@ export default function App() {
     setAuthModalMode('login');
   };
 
-  // 🌐 Scan Web Target
+  // 🌐 Scan Web Target (supports free rate-limited guest scan without login!)
   const handleScanWeb = async (targetToScan?: string, authUserOverride?: UserAccount | null) => {
     const finalUrl = (targetToScan || url).trim();
     if (!finalUrl) return;
 
     const activeUser = authUserOverride ?? currentUser;
-    if (!activeUser) {
-      setUrl(finalUrl);
-      promptSignInForScan({ mode: 'web', targetUrl: finalUrl });
-      return;
-    }
-
-    const effectivePolicy = getPlanPolicy(activeUser.plan);
+    const effectivePolicy = activeUser ? getPlanPolicy(activeUser.plan) : getPlanPolicy('free');
     closeAccountPage(true);
     setUrl(finalUrl);
     setLoading(true);
@@ -1518,7 +1512,9 @@ export default function App() {
       effectivePolicy.features.burst15Req
         ? 'Sending 15-request burst to test Denial-of-Wallet rate limits...'
         : 'Running safe 4-request rate-limit probe (Starter tier)...',
-      'Correlating compound attack chains with Gemini Neural Engine...'
+      activeUser
+        ? 'Correlating compound attack chains with Gemini Neural Engine...'
+        : 'Generating fast deterministic risk summary...'
     ];
 
     let stepIdx = 0;
@@ -1531,10 +1527,10 @@ export default function App() {
 
     try {
       const payload: Record<string, string> = { targetUrl: finalUrl };
-      if (effectivePolicy.features.authenticatedWebScan && webAuthHeader.trim()) {
+      if (activeUser && effectivePolicy.features.authenticatedWebScan && webAuthHeader.trim()) {
         payload.authHeader = webAuthHeader.trim();
       }
-      if (effectivePolicy.features.authenticatedWebScan && webAuthCookie.trim()) {
+      if (activeUser && effectivePolicy.features.authenticatedWebScan && webAuthCookie.trim()) {
         payload.authCookie = webAuthCookie.trim();
       }
 
@@ -1548,7 +1544,7 @@ export default function App() {
       clearInterval(stepInterval);
 
       if (res.status === 401) {
-        setCurrentUser(null);
+        if (activeUser) setCurrentUser(null);
         setLoading(false);
         promptSignInForScan({ mode: 'web', targetUrl: finalUrl });
         return;
@@ -1556,13 +1552,21 @@ export default function App() {
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
+        if (res.status === 429 && errJson?.code === 'GUEST_LIMIT_REACHED') {
+          setLoading(false);
+          setError(errJson.error || 'Free guest scan limit reached today. Sign in free to continue.');
+          promptSignInForScan({ mode: 'web', targetUrl: finalUrl });
+          return;
+        }
         throw new Error(errJson.error || `HTTP error ${res.status}`);
       }
 
       const data = await res.json();
       setReport(data);
       updateScanHistory(`web:${data.targetUrl}`, data.score, data.findings);
-      persistScanToAccount(data.targetUrl, 'web', data);
+      if (activeUser) {
+        persistScanToAccount(data.targetUrl, 'web', data);
+      }
       const hasVulns = data.findings?.some((f: any) => f.severity !== 'PASS');
       setFilter(hasVulns ? 'vulns' : 'all');
       setLoading(false);
@@ -2501,8 +2505,8 @@ export default function App() {
                                   </>
                                 ) : (
                                   <>
-                                    <Lock className="w-3.5 h-3.5" />
-                                    <span>Sign in to Audit</span>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                                    <span>Scan Website Free</span>
                                     <ArrowRight className="w-3.5 h-3.5" />
                                   </>
                                 )}
@@ -2679,6 +2683,8 @@ export default function App() {
             onCopyMarkdown={handleCopyMarkdown}
             mdCopied={mdCopied}
             onRequestUpgrade={openPricingPage}
+            isGuestUser={!currentUser}
+            onSignIn={() => setAuthModalMode('login')}
           />
         )}
       </main>

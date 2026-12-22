@@ -201,7 +201,7 @@ export function detectCompoundAttackChains(findings: any[], isApk: boolean): Com
   return chains.slice(0, 3);
 }
 
-function buildDeterministicWebSummary(
+export function buildDeterministicWebSummary(
   targetUrl: string,
   findings: any[],
   meta: { serverHeader?: string; scriptsCount: number; detectedTech: string[] }

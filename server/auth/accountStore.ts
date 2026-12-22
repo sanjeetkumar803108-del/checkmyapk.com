@@ -85,7 +85,9 @@ interface AccountDbShape {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, '..', '..', '.data');
+const DATA_DIR = process.env.DATA_DIR?.trim()
+  ? path.resolve(process.env.DATA_DIR.trim())
+  : path.resolve(__dirname, '..', '..', '.data');
 const REPORTS_DIR = path.join(DATA_DIR, 'scan_reports');
 const DB_PATH = path.join(DATA_DIR, 'accounts.json');
 const GUEST_DB_PATH = path.join(DATA_DIR, 'guest_quotas.json');

@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Search,
   Server,
+  Share2,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -30,6 +31,7 @@ import {
 import { ScoreGauge } from './ScoreGauge';
 import { FindingCard } from './FindingCard';
 import type { PlanPolicy } from '../data/planPolicy';
+import { downloadScoreCardPng } from '../utils/shareScoreCard';
 
 export type ReportTab = 'findings' | 'quickfix' | 'surface' | 'logs';
 export type FindingFilter = 'vulns' | 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'pass' | 'all';
@@ -120,6 +122,8 @@ interface SecurityReportDashboardProps {
   onCopyMarkdown: () => void;
   mdCopied: boolean;
   onRequestUpgrade: () => void;
+  isGuestUser?: boolean;
+  onSignIn?: () => void;
 }
 
 const SEVERITY_ORDER: Record<string, number> = {
@@ -146,6 +150,8 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
   onCopyMarkdown,
   mdCopied,
   onRequestUpgrade,
+  isGuestUser = false,
+  onSignIn,
 }) => {
   const [activeTab, setActiveTab] = useState<ReportTab>('findings');
   const [findingFilter, setFindingFilter] = useState<FindingFilter>(() => {
@@ -159,8 +165,17 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
   const [masterTab, setMasterTab] = useState<'vercel' | 'nextjs' | 'express'>('vercel');
   const [masterCopied, setMasterCopied] = useState(false);
   const [hashCopied, setHashCopied] = useState(false);
+  const [cardSaved, setCardSaved] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  const handleShareScoreCard = async () => {
+    const ok = await downloadScoreCardPng(report);
+    if (ok) {
+      setCardSaved(true);
+      setTimeout(() => setCardSaved(false), 2200);
+    }
+  };
 
   useEffect(() => {
     setActiveTab('findings');
@@ -407,8 +422,22 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
             </div>
           </div>
 
-          {/* Right Action Group: Export Dropdown + Re-scan + New Audit */}
+          {/* Right Action Group: Share Card + Export Dropdown + Re-scan + New Audit */}
           <div className="flex items-center gap-2 shrink-0 flex-wrap w-full lg:w-auto no-print">
+            <button
+              type="button"
+              onClick={handleShareScoreCard}
+              className="flex-1 sm:flex-none justify-center h-9 px-3 rounded-md text-xs font-medium wb-surface-muted hover:border-emerald-500/40 text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Download shareable PNG score card"
+            >
+              {cardSaved ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Share2 className="w-3.5 h-3.5 text-emerald-400" />
+              )}
+              <span>{cardSaved ? 'Saved PNG!' : 'Share Card'}</span>
+            </button>
+
             {/* Export Dropdown */}
             <div ref={exportMenuRef} className="relative flex-1 sm:flex-none">
               <button
@@ -507,6 +536,42 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
           </div>
         </div>
       </div>
+
+      {/* ── Guest Save / Unlock CTA (shown only for signed-out visitors) ── */}
+      {isGuestUser && onSignIn && (
+        <div className="wb-bezel p-1 rounded-xl no-print">
+          <div className="wb-surface rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-white">
+                {report?.isGuestScan
+                  ? `Free guest scan complete${typeof report.guestScansRemaining === 'number' ? ` · ${report.guestScansRemaining} left today` : ''}`
+                  : 'Viewing report in guest mode'}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Sign in free to save scan history, audit Android APKs &amp; unlock full remediation exports.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="wb-primary-btn h-8 px-3 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Lock className="w-3 h-3" />
+                <span>Save Report Free</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRequestUpgrade}
+                className="h-8 px-3 rounded-md text-[11px] font-semibold wb-surface-muted text-emerald-400 hover:text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Unlock Full Fix</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── ZONE 2: Above-the-Fold Executive Verdict (Score + Severity Strip + Priority Brief) ── */}
       <div className="wb-bezel p-1.5 rounded-2xl">

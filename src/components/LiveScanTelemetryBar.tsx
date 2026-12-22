@@ -10,7 +10,7 @@ interface LiveScanStats {
 }
 
 function formatRelativeTime(iso: string | null, nowMs: number): string {
-  if (!iso) return 'Awaiting first scan';
+  if (!iso) return 'Ready · RAM-Only';
   const parsed = Date.parse(iso);
   if (Number.isNaN(parsed)) return 'Recently';
   const diffSec = Math.max(0, Math.floor((nowMs - parsed) / 1000));
