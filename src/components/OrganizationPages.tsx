@@ -121,20 +121,16 @@ export const AboutPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePag
       <PageTopBar badge="HelpYou AI · Organization" onBackHome={onBackHome} />
 
       <div className="wb-bezel p-1.5 rounded-2xl relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent"
-        />
         <div className="wb-surface rounded-xl p-4 sm:p-10 space-y-6 sm:space-y-8">
           <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-violet-500/15 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{BRAND_INFO.tagline}</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-[-0.03em] text-slate-950 dark:text-white">
               About{' '}
-              <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-violet-400 bg-clip-text text-transparent">
+              <span className="text-emerald-600 dark:text-emerald-400">
                 {BRAND_INFO.organizationName}
               </span>
             </h1>
@@ -145,7 +141,7 @@ export const AboutPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePag
           </div>
 
           {/* Mission Card */}
-          <div className="p-5 rounded-xl bg-gradient-to-br from-emerald-500/10 via-cyan-500/5 to-transparent border border-emerald-500/25 flex items-start gap-4">
+          <div className="p-5 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 flex items-start gap-4">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
@@ -253,7 +249,7 @@ export const AppsPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePage
       <div className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-[-0.03em] text-slate-950 dark:text-white">
           Our{' '}
-          <span className="bg-gradient-to-r from-cyan-400 via-emerald-400 to-violet-400 bg-clip-text text-transparent">
+          <span className="text-emerald-600 dark:text-emerald-400">
             Apps &amp; Tools
           </span>
         </h1>
@@ -267,10 +263,6 @@ export const AppsPage: React.FC<CommonPageProps> = ({ onBackHome, onNavigatePage
           const style = ACCENT_STYLES[app.accent];
           return (
             <div key={app.id} className="wb-bezel p-1.5 rounded-2xl relative flex flex-col">
-              <div
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent ${style.topGlow} to-transparent`}
-              />
               <div
                 className={`wb-surface rounded-xl p-5 flex-1 flex flex-col justify-between gap-5 transition-colors ${style.borderHover}`}
               >
@@ -390,16 +382,12 @@ export const ContactPage: React.FC<
       />
 
       <div className="wb-bezel p-1.5 rounded-2xl relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent"
-        />
         <div className="wb-surface rounded-xl p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           <div className="lg:col-span-5 space-y-5">
             <div className="space-y-2">
               <h1 className="text-3xl font-display font-bold tracking-[-0.03em] text-slate-950 dark:text-white">
                 Contact{' '}
-                <span className="bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+                <span className="text-emerald-600 dark:text-emerald-400">
                   Us
                 </span>
               </h1>
@@ -484,20 +472,16 @@ export const PrivacyPolicyPage: React.FC<CommonPageProps> = ({ onBackHome, onNav
       />
 
       <div className="wb-bezel p-1.5 rounded-2xl relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/60 to-transparent"
-        />
         <div className="wb-surface rounded-xl p-4 sm:p-10 space-y-5 sm:space-y-6">
           <div className="space-y-3 border-b border-slate-200/70 dark:border-white/10 pb-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/25 text-xs font-semibold text-violet-600 dark:text-violet-300">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <Shield className="w-3.5 h-3.5" />
               <span>{BRAND_INFO.organizationName} &amp; {BRAND_INFO.productName}</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-[-0.03em] text-slate-950 dark:text-white">
               Privacy{' '}
-              <span className="bg-gradient-to-r from-violet-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+              <span className="text-emerald-600 dark:text-emerald-400">
                 Policy
               </span>
             </h1>
@@ -548,7 +532,7 @@ export const PrivacyPolicyPage: React.FC<CommonPageProps> = ({ onBackHome, onNav
           </div>
 
           {/* Data Deletion Callout */}
-          <div className="p-5 rounded-xl bg-gradient-to-r from-rose-500/10 via-amber-500/5 to-transparent border border-rose-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="p-5 rounded-xl bg-rose-500/[0.06] border border-rose-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4" />

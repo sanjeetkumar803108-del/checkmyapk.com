@@ -192,10 +192,7 @@ export const BlogPage: React.FC<BlogPageProps> = ({
 
         {/* Article Header Card */}
         <div className="wb-bezel p-1.5 rounded-2xl relative">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
-          />
+
           <header className="wb-surface rounded-xl p-6 sm:p-8 space-y-5">
             <div className="flex items-center gap-2 flex-wrap font-mono text-[10.5px]">
               <span
@@ -346,10 +343,7 @@ export const BlogPage: React.FC<BlogPageProps> = ({
 
         {/* Inline Conversion CTA Card */}
         <div className="wb-bezel p-1.5 rounded-2xl relative">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent"
-          />
+
           <div className="wb-surface rounded-xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-400 font-semibold">
@@ -530,10 +524,7 @@ export const BlogPage: React.FC<BlogPageProps> = ({
 
       {/* Bottom Scanner CTA */}
       <div className="wb-bezel p-1.5 rounded-2xl relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
-        />
+
         <div className="wb-surface rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-lg sm:text-xl font-display font-semibold text-white">

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useRef, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Shield,
@@ -43,19 +43,43 @@ import { ScoreGauge } from './components/ScoreGauge';
 import { FindingCard } from './components/FindingCard';
 import { LiveTerminalLogs } from './components/LiveTerminalLogs';
 import { AuthModal } from './components/AuthModal';
-import { BlogPage } from './components/BlogPage';
-import { SecurityReportDashboard } from './components/SecurityReportDashboard';
-import { AccountPage } from './components/AccountPage';
 import { HomepageSections } from './components/HomepageSections';
-import { PricingPage } from './components/PricingPage';
 import { openPaddleCheckout } from './lib/paddleCheckout';
-import {
-  AboutPage,
-  AppsPage,
-  ContactPage,
-  PrivacyPolicyPage,
-  type BrandPageId,
-} from './components/OrganizationPages';
+import type { BrandPageId } from './components/OrganizationPages';
+
+const BlogPage = lazy(() =>
+  import('./components/BlogPage').then((m) => ({ default: m.BlogPage }))
+);
+const SecurityReportDashboard = lazy(() =>
+  import('./components/SecurityReportDashboard').then((m) => ({ default: m.SecurityReportDashboard }))
+);
+const AccountPage = lazy(() =>
+  import('./components/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const PricingPage = lazy(() =>
+  import('./components/PricingPage').then((m) => ({ default: m.PricingPage }))
+);
+const AboutPage = lazy(() =>
+  import('./components/OrganizationPages').then((m) => ({ default: m.AboutPage }))
+);
+const AppsPage = lazy(() =>
+  import('./components/OrganizationPages').then((m) => ({ default: m.AppsPage }))
+);
+const ContactPage = lazy(() =>
+  import('./components/OrganizationPages').then((m) => ({ default: m.ContactPage }))
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./components/OrganizationPages').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
+
+const PageChunkFallback = () => (
+  <div className="max-w-4xl mx-auto py-16 text-center">
+    <div className="inline-flex items-center gap-2 text-xs font-mono text-slate-400">
+      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+      <span>Loading...</span>
+    </div>
+  </div>
+);
 import { BRAND_INFO } from './data/brandConfig';
 import {
   LEGAL_DOCS_BY_ID,
@@ -2092,71 +2116,85 @@ export default function App() {
         )}
         {/* ── Dedicated Full-Page Profile & Account Workspace ── */}
         {showAccountPage && currentUser && (
-          <AccountPage
-            user={currentUser}
-            onBack={() => closeAccountPage(true)}
-            onUserUpdated={(user) => setCurrentUser(user)}
-            onLogout={handleLogout}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onOpenPricingPage={openPricingPage}
-            onOpenSavedScan={handleOpenSavedScan}
-            onRescanWeb={(targetUrl) => {
-              closeAccountPage(true);
-              setShowPricingPage(false);
-              setScanMode('web');
-              setUrl(targetUrl);
-              void handleScanWeb(targetUrl);
-              window.setTimeout(() => {
-                document
-                  .getElementById('scanner-command')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }, 80);
-            }}
-            onRescanApk={(targetPackage) => {
-              triggerApkRescanFlow(targetPackage);
-            }}
-          />
+          <Suspense fallback={<PageChunkFallback />}>
+            <AccountPage
+              user={currentUser}
+              onBack={() => closeAccountPage(true)}
+              onUserUpdated={(user) => setCurrentUser(user)}
+              onLogout={handleLogout}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              onOpenPricingPage={openPricingPage}
+              onOpenSavedScan={handleOpenSavedScan}
+              onRescanWeb={(targetUrl) => {
+                closeAccountPage(true);
+                setShowPricingPage(false);
+                setScanMode('web');
+                setUrl(targetUrl);
+                void handleScanWeb(targetUrl);
+                window.setTimeout(() => {
+                  document
+                    .getElementById('scanner-command')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 80);
+              }}
+              onRescanApk={(targetPackage) => {
+                triggerApkRescanFlow(targetPackage);
+              }}
+            />
+          </Suspense>
         )}
 
         {/* ── Dedicated Full-Page Pricing & Comparison Matrix ── */}
         {!showAccountPage && showPricingPage && (
-          <PricingPage
-            currentUser={currentUser}
-            onSelectPlan={handleSelectPlan}
-            checkoutBusyPlan={checkoutBusyPlan}
-            onBack={() => closePricingPage(true)}
-            onOpenLegal={(doc) => openTrustModal(doc)}
-          />
+          <Suspense fallback={<PageChunkFallback />}>
+            <PricingPage
+              currentUser={currentUser}
+              onSelectPlan={handleSelectPlan}
+              checkoutBusyPlan={checkoutBusyPlan}
+              onBack={() => closePricingPage(true)}
+              onOpenLegal={(doc) => openTrustModal(doc)}
+            />
+          </Suspense>
         )}
 
         {/* ── Dedicated SEO Security Blog & Guides Hub (/blog & /blog/:slug) ── */}
         {!showAccountPage && !showPricingPage && blogRoute.open && (
-          <BlogPage
-            activeSlug={blogRoute.slug}
-            onSelectPost={(slug) => openBlogPage(slug)}
-            onBackToList={() => openBlogPage(null)}
-            onStartAudit={() => navigateSection('scanner-command')}
-          />
+          <Suspense fallback={<PageChunkFallback />}>
+            <BlogPage
+              activeSlug={blogRoute.slug}
+              onSelectPost={(slug) => openBlogPage(slug)}
+              onBackToList={() => openBlogPage(null)}
+              onStartAudit={() => navigateSection('scanner-command')}
+            />
+          </Suspense>
         )}
 
         {/* ── Dedicated Organization & Play Console Verification Pages (/about, /apps, /contact, /privacy-policy) ── */}
         {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'about' && (
-          <AboutPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+          <Suspense fallback={<PageChunkFallback />}>
+            <AboutPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+          </Suspense>
         )}
         {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'apps' && (
-          <AppsPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+          <Suspense fallback={<PageChunkFallback />}>
+            <AppsPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+          </Suspense>
         )}
         {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'contact' && (
-          <ContactPage
-            onBackHome={goHome}
-            onNavigatePage={openBrandPage}
-            defaultName={currentUser?.name || ''}
-            defaultEmail={currentUser?.email || ''}
-          />
+          <Suspense fallback={<PageChunkFallback />}>
+            <ContactPage
+              onBackHome={goHome}
+              onNavigatePage={openBrandPage}
+              defaultName={currentUser?.name || ''}
+              defaultEmail={currentUser?.email || ''}
+            />
+          </Suspense>
         )}
         {!showAccountPage && !showPricingPage && !blogRoute.open && activeBrandPage === 'privacy-policy' && (
-          <PrivacyPolicyPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+          <Suspense fallback={<PageChunkFallback />}>
+            <PrivacyPolicyPage onBackHome={goHome} onNavigatePage={openBrandPage} />
+          </Suspense>
         )}
 
         {/* ── Hero & Precision Security Workbench (stays mounted during scan to prevent reload flash/scroll jump) ── */}
@@ -2649,43 +2687,45 @@ export default function App() {
 
         {/* ── 4-Zone Tabbed Pro Executive Report Dashboard ── */}
         {!showAccountPage && !showPricingPage && !blogRoute.open && !activeBrandPage && report && (
-          <SecurityReportDashboard
-            report={report}
-            scoreDelta={scoreDelta}
-            activePlanPolicy={activePlanPolicy}
-            masterCodes={masterCodes}
-            domainChallenge={domainChallenge}
-            onLoadDomainChallenge={handleLoadDomainChallenge}
-            onNewAudit={() => {
-              setReport(null);
-              setApkFile(null);
-              window.setTimeout(() => {
-                document
-                  .getElementById('scanner-command')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }, 80);
-            }}
-            onRescanWeb={(targetUrl) => {
-              setScanMode('web');
-              setUrl(targetUrl);
-              void handleScanWeb(targetUrl);
-              window.setTimeout(() => {
-                document
-                  .getElementById('scanner-command')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }, 80);
-            }}
-            onRescanApk={() => {
-              triggerApkRescanFlow(report.apkMeta?.packageName || report.targetUrl);
-            }}
-            onExportJson={handleExportJson}
-            onExportMarkdown={handleExportMarkdown}
-            onCopyMarkdown={handleCopyMarkdown}
-            mdCopied={mdCopied}
-            onRequestUpgrade={openPricingPage}
-            isGuestUser={!currentUser}
-            onSignIn={() => setAuthModalMode('login')}
-          />
+          <Suspense fallback={<PageChunkFallback />}>
+            <SecurityReportDashboard
+              report={report}
+              scoreDelta={scoreDelta}
+              activePlanPolicy={activePlanPolicy}
+              masterCodes={masterCodes}
+              domainChallenge={domainChallenge}
+              onLoadDomainChallenge={handleLoadDomainChallenge}
+              onNewAudit={() => {
+                setReport(null);
+                setApkFile(null);
+                window.setTimeout(() => {
+                  document
+                    .getElementById('scanner-command')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 80);
+              }}
+              onRescanWeb={(targetUrl) => {
+                setScanMode('web');
+                setUrl(targetUrl);
+                void handleScanWeb(targetUrl);
+                window.setTimeout(() => {
+                  document
+                    .getElementById('scanner-command')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 80);
+              }}
+              onRescanApk={() => {
+                triggerApkRescanFlow(report.apkMeta?.packageName || report.targetUrl);
+              }}
+              onExportJson={handleExportJson}
+              onExportMarkdown={handleExportMarkdown}
+              onCopyMarkdown={handleCopyMarkdown}
+              mdCopied={mdCopied}
+              onRequestUpgrade={openPricingPage}
+              isGuestUser={!currentUser}
+              onSignIn={() => setAuthModalMode('login')}
+            />
+          </Suspense>
         )}
       </main>
 

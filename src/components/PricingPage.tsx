@@ -216,10 +216,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
 
       {/* Unified Double-Bezel 3-Tier Architectural Pricing Workbench */}
       <section className="wb-bezel p-1.5 rounded-2xl relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
-        />
+
 
         <div className="wb-surface rounded-xl overflow-hidden text-left">
           {/* Top Workbench Strip */}
@@ -427,10 +424,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
 
         {/* Desktop & Tablet Full 4-Column Comparison Table */}
         <div className="hidden md:block wb-bezel p-1.5 rounded-2xl relative">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/45 to-transparent"
-          />
+
           <div className="wb-surface rounded-xl overflow-hidden">
             <table className="w-full text-left border-collapse">
               <thead>

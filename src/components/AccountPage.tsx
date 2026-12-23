@@ -207,10 +207,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
 
       {activeTab === 'settings' ? (
         <div className="wb-bezel p-1.5 rounded-2xl relative">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
-          />
+
           <div className="wb-surface rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/10 text-left">
             {/* Left Settings Navigation */}
             <div className="lg:col-span-4 p-4 space-y-1.5">
@@ -441,10 +438,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           <div className="lg:col-span-5 space-y-5">
             {/* Identity Card */}
             <div className="wb-bezel p-1.5 rounded-2xl relative">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
-              />
+
               <div className="wb-surface rounded-xl p-5 space-y-4">
                 <div className="flex items-center gap-4">
                   {user.avatarUrl ? (
