@@ -184,6 +184,23 @@ app.use((req, res, next) => {
   if (IS_PROD || isHttps) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   }
+
+  // Sensitive auth/account/API responses must never be stored by browsers or
+  // shared caches. Anti-clickjacking (X-Frame-Options + CSP frame-ancestors)
+  // is already set above for every route; re-assert it here so scanners and
+  // future edits keep it on these paths. This also covers the SPA shell
+  // served for /account, which otherwise gets sendFile's public, max-age=0.
+  const cleanPath = req.path.replace(/\/+$/, '') || '/';
+  const isSensitivePath =
+    cleanPath === '/account' ||
+    cleanPath.startsWith('/account/') ||
+    cleanPath.startsWith('/api/');
+  if (isSensitivePath) {
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('X-Frame-Options', 'DENY');
+  }
   next();
 });
 
@@ -673,7 +690,7 @@ app.get('/api/stats/scans', async (_req, res) => {
 
 app.get('/api/stats/scans/stream', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Cache-Control', 'private, no-store, no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
@@ -2056,7 +2073,7 @@ app.get('/api/jobs/:jobId/stream', (req, res) => {
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'private, no-store, no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
@@ -2137,7 +2154,7 @@ async function startServer() {
 
             desc: 'Start free with 1 app or website scan per month. Pro Security $15/month and Team & Agency $79/month with unlimited re-scans, copy-paste fix patches and CI/CD API tokens.',
 
-            body: '<main><h1>Simple pricing. Zero guesswork.</h1><p>Start free with 1 monthly app slot, upgrade to Pro Security for unlimited re-scans and AI Fix Doctor, or scale with Team &amp; Agency for CI/CD API tokens and 150 MB builds.</p><h2>Starter — $0</h2><p>1 unique app or website per month, 25 MB APK limit, OWASP MASVS and website checks, PDF and JSON reports.</p><h2>Pro Security — $15/month, $12/month billed annually</h2><p>15 unique apps or websites per month, unlimited re-scans, 75 MB APK limit, copy-paste fix patches.</p><h2>Team &amp; Agency — $79/month, $49/month billed annually</h2><p>60 unique apps or websites per month, unlimited re-scans, 150 MB APK limit, CI/CD API tokens.</p><p><a href="/">Run a free security scan</a></p></main>',
+            body: '<main><h1>Simple pricing. Zero guesswork.</h1><p>Start free with 1 monthly app slot, upgrade to Pro Security for unlimited re-scans and AI Fix Doctor, or scale with Team &amp; Agency for CI/CD API tokens and 150 MB builds.</p><h2>Starter — $0</h2><p>1 unique app or website per month, 25 MB APK limit, OWASP MASVS and website checks, full score and findings in your browser.</p><h2>Pro Security — $15/month, $12/month billed annually</h2><p>15 unique apps or websites per month, unlimited re-scans, 75 MB APK limit, copy-paste fix patches, PDF/JSON/Markdown exports.</p><h2>Team &amp; Agency — $79/month, $49/month billed annually</h2><p>60 unique apps or websites per month, unlimited re-scans, 150 MB APK limit, CI/CD API tokens.</p><p><a href="/">Run a free security scan</a></p></main>',
 
           },
 
@@ -2191,9 +2208,6 @@ async function startServer() {
           const homeBody = '<main><h1>Scan APKs &amp; Websites for leaked secrets.</h1>'
             + '<p>CheckMyAPK is a free Android APK security scanner and website vulnerability scanner. Catch exposed API keys, risky Android manifest flags, weak TLS/CORS settings and missing security headers in seconds. Uploaded APKs stay in RAM only and are purged right after scanning.</p>'
             + '<h2>What it checks</h2><ul><li>Hardcoded API keys and secrets in classes.dex</li><li>debuggable, allowBackup and cleartext HTTP flags</li><li>Unprotected exported activities, services and deep links</li><li>Leaked keys in website JS bundles</li><li>Exposed .env, .git, source maps and OpenAPI specs</li><li>Missing CSP, HSTS, CORS and HttpOnly cookie flags</li></ul>'
-            + '<h2>Frequently asked questions</h2>'
-            + '<h3>Are uploaded .apk files saved on your servers?</h3><p>No. Uploaded APK binaries stay strictly inside volatile server memory buffers during the audit and are discarded immediately once your JSON/PDF report is generated.</p>'
-            + '<h3>Can I export results for Play Store or GitHub PR reviews?</h3><p>Yes. Every completed audit includes Print-to-PDF formatting, structured JSON telemetry, downloadable Markdown, and a Copy PR Summary button.</p>'
             + '<p><a href="/pricing">Pricing</a> · <a href="/blog">Security blog</a></p></main>';
 
           return applySeoMeta(
