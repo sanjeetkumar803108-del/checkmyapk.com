@@ -249,7 +249,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
     : report.targetUrl;
 
   const gaugeSubtitle = report.isApkAudit && report.apkMeta
-    ? `${report.apkMeta.dexCount} DEX · ${report.apkMeta.permissions.length} perms${
+    ? `${report.apkMeta.dexCount} DEX · ${(report.apkMeta.permissions?.length ?? 0)} perms${
         report.telemetry?.durationSeconds ? ` · ${report.telemetry.durationSeconds}s` : ''
       }`
     : report.telemetry
@@ -258,10 +258,22 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
       ).toFixed(0)} KB`
     : undefined;
 
-  const handleCopyMaster = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setMasterCopied(true);
-    setTimeout(() => setMasterCopied(false), 1800);
+  const handleCopyMaster = async (code: string) => {
+
+    try {
+
+      await navigator.clipboard.writeText(code);
+
+      setMasterCopied(true);
+
+      setTimeout(() => setMasterCopied(false), 1800);
+
+    } catch {
+
+      setMasterCopied(false);
+
+    }
+
   };
 
   const jumpToSeverity = (sev: FindingFilter) => {

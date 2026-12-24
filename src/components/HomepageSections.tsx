@@ -203,6 +203,33 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
       {/* ── Block 3: Live Audit Counter + Compact 2-Card Action Strip ── */}
       <LiveScanTelemetryBar />
 
+      {/* FAQ — visible content matching the FAQPage schema in index.html */}
+      <section aria-label="Frequently Asked Questions" className="space-y-4 text-left">
+        <h2 className="text-xl sm:text-2xl font-display font-semibold tracking-[-0.03em] text-white">
+          Frequently asked questions
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {[
+            ['Are uploaded .apk files saved on your servers?',
+             'No. Uploaded APK binaries stay strictly inside volatile server memory buffers during the audit and are discarded immediately once your JSON/PDF report is generated.'],
+            ['What do Confirmed vs Heuristic / Tentative tags mean?',
+             'Findings verified through deterministic binary parsing or live HTTP probes carry higher confidence, while pattern-matched discoveries are tagged so engineers can verify runtime protections without false alarm fatigue.'],
+            ['Why does Domain Ownership verification unlock a 15-request burst?',
+             'Unverified public domains receive a gentle 4-request rate probe so our scanner never overwhelms third-party sites. Verifying DNS TXT or HTML Meta ownership proves authorization for the full 15-request burst test.'],
+            ['Can I export results for Play Store or GitHub PR reviews?',
+             'Yes. Every completed audit includes Print-to-PDF formatting, structured JSON telemetry, downloadable Markdown, and a Copy PR Summary button for Slack or GitHub Pull Requests.'],
+          ].map(([q, a]) => (
+            <div key={q} className="wb-bezel p-1 rounded-xl">
+              <div className="wb-surface rounded-lg p-4 h-full space-y-1.5">
+                <h3 className="text-sm font-display font-semibold text-white">{q}</h3>
+                <p className="text-xs sm:text-[13px] text-slate-400 leading-relaxed">{a}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
         {/* Left Card: Pricing */}
         <section id="pricing" className="scroll-mt-20 wb-bezel p-1 rounded-xl">
@@ -256,7 +283,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                 </button>
               ) : (
                 <a
-                  href="mailto:sanjeetkumar803108@gmail.com"
+                  href="mailto:support@checkmyapk.com"
                   className="wb-surface-muted h-9 px-4 rounded-md text-xs font-semibold text-white hover:border-cyan-500/40 inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Mail className="w-3.5 h-3.5 text-cyan-400" />

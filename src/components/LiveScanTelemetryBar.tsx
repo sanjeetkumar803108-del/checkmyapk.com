@@ -116,6 +116,9 @@ export const LiveScanTelemetryBar: React.FC = () => {
   const webPct = total > 0 ? Math.round((webCount / total) * 100) : 0;
   const loaded = stats !== null;
 
+  // Small totals hurt trust more than they help; show counts only once meaningful.
+  const showCounts = loaded && total >= 100;
+
   return (
     <section aria-label="Live Scan Telemetry" className="space-y-3">
       <div className="wb-bezel p-1.5 rounded-2xl relative">
@@ -178,7 +181,7 @@ export const LiveScanTelemetryBar: React.FC = () => {
 
               <div className="flex sm:block items-baseline justify-between gap-2 sm:space-y-1">
                 <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
-                  {loaded ? total.toLocaleString() : '—'}
+                  {showCounts ? total.toLocaleString() : 'RAM-Only'}
                 </div>
                 <p className="font-mono text-[10px] sm:text-[10.5px] text-slate-500">
                   APK + Web audits
@@ -201,14 +204,14 @@ export const LiveScanTelemetryBar: React.FC = () => {
                   </span>
                 ) : (
                   <span className="font-mono text-[10px] text-emerald-400 tabular-nums">
-                    {loaded ? `${apkPct}%` : '—'}
+                    {showCounts ? `${apkPct}%` : ''}
                   </span>
                 )}
               </div>
 
               <div className="space-y-1.5 sm:space-y-2">
                 <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
-                  {loaded ? apkCount.toLocaleString() : '—'}
+                  {showCounts ? apkCount.toLocaleString() : 'Zero retention'}
                 </div>
                 <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
                   <div
@@ -234,14 +237,14 @@ export const LiveScanTelemetryBar: React.FC = () => {
                   </span>
                 ) : (
                   <span className="font-mono text-[10px] text-cyan-400 tabular-nums">
-                    {loaded ? `${webPct}%` : '—'}
+                    {showCounts ? `${webPct}%` : ''}
                   </span>
                 )}
               </div>
 
               <div className="space-y-1.5 sm:space-y-2">
                 <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
-                  {loaded ? webCount.toLocaleString() : '—'}
+                  {showCounts ? webCount.toLocaleString() : 'PDF &amp; JSON'}
                 </div>
                 <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
                   <div

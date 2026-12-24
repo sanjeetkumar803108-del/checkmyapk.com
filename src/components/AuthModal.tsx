@@ -27,7 +27,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialMode);
+  const [resetToken, setResetToken] = useState('');
+  const [info, setInfo] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,7 +41,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [viewingDoc, setViewingDoc] = useState<LegalDocId | null>(null);
 
   useEffect(() => {
-    setMode(initialMode);
+    const t = new URLSearchParams(window.location.search).get('resetToken');
+    if (t) { setResetToken(t); setMode('reset'); } else setMode(initialMode);
     setError(null);
     setSetupHint(null);
     setViewingDoc(null);
@@ -63,9 +66,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     if (!isFirebaseGoogleConfigured()) {
-      setSetupHint(
-        'Firebase Console is not connected yet. Paste VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID into .env and restart the server.'
-      );
+      setError('Google sign-in is temporarily unavailable. Please sign in with email and password.');
       return;
     }
 
@@ -91,13 +92,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setError('Google sign-in popup was closed before completing.');
       } else if (code === 'auth/unauthorized-domain') {
-        setSetupHint(
-          `Add "${window.location.hostname}" to Firebase Console -> Authentication -> Settings -> Authorized domains.`
-        );
+        setError('Google sign-in is temporarily unavailable. Please sign in with email and password.');
       } else if (code === 'auth/operation-not-allowed') {
-        setSetupHint(
-          'Enable Google provider in Firebase Console -> Authentication -> Sign-in method -> Google -> Enable.'
-        );
+        setError('Google sign-in is temporarily unavailable. Please sign in with email and password.');
       } else {
         setError(err?.message || 'Google Sign-In failed.');
       }
@@ -111,14 +108,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError(null);
     setSetupHint(null);
 
-    if (!acceptedPolicies) {
+    if (mode !== 'forgot' && mode !== 'reset' && !acceptedPolicies) {
       setError('Please check the Privacy Policy & Terms of Service agreement box to continue.');
       return;
     }
-
     setSubmitting(true);
-
+    setInfo(null);
     try {
+      if (mode === 'forgot') {
+        const r = await fetch('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim() }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { setError(d?.error || 'Could not send reset email.'); return; }
+        setInfo(d?.message || 'If an account exists for that email, a reset link is on its way.');
+        return;
+      }
+      if (mode === 'reset') {
+        const r = await fetch('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: resetToken, password }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { setError(d?.error || 'Reset failed. Request a new link.'); return; }
+        window.history.replaceState({}, '', window.location.pathname);
+        setInfo('Password changed. Please sign in with your new password.');
+        setMode('login'); setPassword('');
+        return;
+      }
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const payload =
         mode === 'login'
@@ -148,6 +160,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
+
+      role="dialog"
+
+      aria-modal="true"
+
+      aria-label={mode === 'login' ? 'Sign in to run audit' : mode === 'register' ? 'Create free account' : mode === 'forgot' ? 'Reset your password' : 'Set a new password'}
+
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 no-print"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -194,7 +213,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   CheckMyAPK Workspace
                 </span>
                 <h3 className="text-lg font-display font-semibold text-white tracking-[-0.025em] mt-0.5">
-                  {mode === 'login' ? 'Sign in to run audit' : 'Create free account'}
+                  {mode === 'login' ? 'Sign in to run audit' : mode === 'register' ? 'Create free account' : mode === 'forgot' ? 'Reset your password' : 'Set a new password'}
                 </h3>
               </div>
             )}
@@ -311,10 +330,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   {mode === 'register' && (
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-slate-300 block">Full Name</label>
+                      <label htmlFor="auth-name" className="text-[11px] font-medium text-slate-300 block">Full Name</label>
                       <div className="relative">
                         <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
+
+                          id="auth-name"
+
+                          autoComplete="name"
+
                           type="text"
                           required
                           minLength={2}
@@ -328,11 +352,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                   )}
 
+                  {mode !== 'reset' && (
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300 block">Work or Personal Email</label>
+                    <label htmlFor="auth-email" className="text-[11px] font-medium text-slate-300 block">Work or Personal Email</label>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+
+                        id="auth-email"
+
+                        autoComplete="email"
+
+                        inputMode="email"
+
                         type="email"
                         required
                         value={email}
@@ -343,11 +375,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                   </div>
 
+                  )}
+                  {mode !== 'forgot' && (
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300 block">Password</label>
+                    <label htmlFor="auth-password" className="text-[11px] font-medium text-slate-300 block">Password</label>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+
+                        id="auth-password"
+
+                        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+
                         type="password"
                         required
                         minLength={8}
@@ -359,13 +398,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                   </div>
 
+                  )}
+                  {info && (
+                    <div role="status" className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium">{info}</div>
+                  )}
                   {error && (
-                    <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium flex items-center gap-2">
+                    <div role="alert" className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       <span>{error}</span>
                     </div>
                   )}
 
+                  {(mode === 'login' || mode === 'register') && (<>
                   {/* Mandatory Privacy Policy & Terms of Service Check */}
                   <label className="flex items-start gap-2.5 p-3 rounded-lg wb-surface-muted hover:border-emerald-500/35 transition-colors cursor-pointer select-none">
                     <input
@@ -415,6 +459,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </span>
                   </label>
 
+                  </>)}
                   <button
                     type="submit"
                     disabled={submitting || googleLoading}
@@ -422,14 +467,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   >
                     <span>
                       {submitting
-                        ? 'Authenticating...'
+                        ? 'Please wait...'
                         : mode === 'login'
                         ? 'Sign In'
-                        : 'Create Free Account'}
+                        : mode === 'register'
+                        ? 'Create Free Account'
+                        : mode === 'forgot'
+                        ? 'Send Reset Link'
+                        : 'Set New Password'}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </form>
+                {mode === 'login' && (
+                  <button type="button" onClick={() => { setMode('forgot'); setError(null); setInfo(null); }} className="text-xs text-emerald-400 hover:underline cursor-pointer">Forgot password?</button>
+                )}
+                {(mode === 'forgot' || mode === 'reset') && (
+                  <button type="button" onClick={() => { setMode('login'); setError(null); }} className="text-xs text-slate-400 hover:text-white cursor-pointer">Back to sign in</button>
+                )}
+                {mode === 'register' && (
+                  <p className="text-[11px] text-slate-400">After creating your account we email you a verification link (valid 24 hours).</p>
+                )}
 
                 <div className="relative flex items-center justify-center py-0.5">
                   <div className="border-t border-white/10 w-full" />
@@ -467,11 +525,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
                 </button>
 
-                {setupHint && (
-                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] leading-relaxed">
-                    {setupHint}
-                  </div>
-                )}
+                
 
                 <p className="font-mono text-[10px] text-slate-500 text-center leading-relaxed">
                   Secured via Firebase OAuth &amp; signed <code className="text-slate-400">HttpOnly</code> session cookies

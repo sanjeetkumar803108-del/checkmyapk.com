@@ -71,7 +71,7 @@ export const ContactUsForm: React.FC<ContactUsFormProps> = ({
       setSentInfo({
         id: data.id || 'received',
         email: email.trim(),
-        to: data.to || 'sanjeetkumar803108@gmail.com',
+        to: data.to || 'support@checkmyapk.com',
         emailDelivered: Boolean(data.emailDelivered),
       });
       setTopic('');
@@ -87,10 +87,15 @@ export const ContactUsForm: React.FC<ContactUsFormProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Box 1: User Name */}
         <div className="space-y-1 text-left">
-          <label className="text-[11px] font-medium text-slate-300 block">Your Name</label>
+          <label htmlFor="contact-name" className="text-[11px] font-medium text-slate-300 block">Your Name</label>
           <div className="relative">
             <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+
+              id="contact-name"
+
+              autoComplete="name"
+
               type="text"
               required
               minLength={2}
@@ -105,10 +110,17 @@ export const ContactUsForm: React.FC<ContactUsFormProps> = ({
 
         {/* Box 2: User Email */}
         <div className="space-y-1 text-left">
-          <label className="text-[11px] font-medium text-slate-300 block">Email Address</label>
+          <label htmlFor="contact-email" className="text-[11px] font-medium text-slate-300 block">Email Address</label>
           <div className="relative">
             <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+
+              id="contact-email"
+
+              autoComplete="email"
+
+              inputMode="email"
+
               type="email"
               required
               maxLength={120}
@@ -123,10 +135,13 @@ export const ContactUsForm: React.FC<ContactUsFormProps> = ({
 
       {/* Box 3: Topic / Message */}
       <div className="space-y-1 text-left">
-        <label className="text-[11px] font-medium text-slate-300 block">Topic / Message</label>
+        <label htmlFor="contact-topic" className="text-[11px] font-medium text-slate-300 block">Topic / Message</label>
         <div className="relative">
           <MessageSquare className="w-4 h-4 text-slate-500 absolute left-3.5 top-3 pointer-events-none" />
           <textarea
+
+            id="contact-topic"
+
             rows={compact ? 3 : 4}
             required
             minLength={4}
@@ -140,35 +155,17 @@ export const ContactUsForm: React.FC<ContactUsFormProps> = ({
       </div>
 
       {error && (
-        <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-semibold flex items-center gap-2">
+        <div role="alert" className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-semibold flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
       {sentInfo && (
-        <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-semibold flex items-center gap-2">
+        <div role="status" className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
           <span>
-            {sentInfo.emailDelivered ? (
-              <>
-                Email automatically sent to <strong>{sentInfo.to}</strong> (
-                <code className="font-mono">{sentInfo.id}</code>)! We&apos;ll reply to{' '}
-                <strong>{sentInfo.email}</strong> shortly.
-              </>
-            ) : typeof window !== 'undefined' &&
-              (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? (
-              <>
-                Saved locally (<code className="font-mono">{sentInfo.id}</code>). Paste your 16-letter{' '}
-                <code className="font-mono">GMAIL_APP_PASSWORD</code> in <code className="font-mono">.env</code>{' '}
-                &amp; restart server to deliver live to <strong>{sentInfo.to}</strong>.
-              </>
-            ) : (
-              <>
-                Message received (<code className="font-mono">{sentInfo.id}</code>) for{' '}
-                <strong>{sentInfo.to}</strong>! Our team will reply to <strong>{sentInfo.email}</strong> shortly.
-              </>
-            )}
+            Message received. We will reply to <strong>{sentInfo.email}</strong> within 2-3 working days.
           </span>
         </div>
       )}

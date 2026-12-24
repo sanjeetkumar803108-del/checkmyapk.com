@@ -42,7 +42,7 @@ const TIER_SPEC_META: Record<
   AccountPlan,
   { index: string; slots: string; maxApk: string; accent: 'neutral' | 'emerald' | 'cyan' }
 > = {
-  free: { index: '01', slots: '2 slots/mo', maxApk: '25 MB APK', accent: 'neutral' },
+  free: { index: '01', slots: '1 slot/mo', maxApk: '25 MB APK', accent: 'neutral' },
   pro: { index: '02', slots: '15 slots/mo', maxApk: '75 MB APK', accent: 'emerald' },
   agency: { index: '03', slots: '60 slots/mo', maxApk: '150 MB APK', accent: 'cyan' },
 };
@@ -165,7 +165,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
           </h1>
         </div>
         <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Start free with 2 monthly app slots, upgrade to{' '}
+          Start free with 1 monthly app slot, upgrade to{' '}
           <span className="text-emerald-400 font-semibold">Pro Security</span> for unlimited re-scans &amp; AI Fix Doctor, or scale with{' '}
           <span className="text-cyan-400 font-semibold">Team &amp; Agency</span> for CI/CD API tokens and 150 MB builds.
         </p>
@@ -194,7 +194,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
             >
               <span>Annual</span>
               <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-semibold">
-                Save 38%
+                Save up to 38%
               </span>
             </button>
           </div>

@@ -149,8 +149,15 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         credentials: 'same-origin',
       });
       if (res.ok) {
+
         const data = await res.json();
+
         if (data.user) onUserUpdated(data.user);
+
+      } else {
+
+        setBillingError('Could not rotate your API token. Please try again.');
+
       }
     } finally {
       setRotatingToken(false);
@@ -330,11 +337,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                     {[
                       {
                         label: 'Primary Support Inbox',
-                        email: 'sanjeetkumar803108@gmail.com',
+                        email: 'support@checkmyapk.com',
                       },
                       {
                         label: 'Security & Abuse Desk',
-                        email: 'sanjeetkumar803108@gmail.com',
+                        email: 'support@checkmyapk.com',
                       },
                     ].map((desk) => (
                       <div

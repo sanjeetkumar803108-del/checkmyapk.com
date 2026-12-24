@@ -30,9 +30,9 @@ interface BlogPageProps {
   onStartAudit: () => void;
 }
 
-const DEFAULT_TITLE = 'CheckMyAPK — Free Android APK Decompiler & Website Vulnerability Scanner';
+const DEFAULT_TITLE = 'CheckMyAPK — Android APK Security Scanner & Website Vulnerability Scanner';
 const DEFAULT_DESC =
-  'Zero-install OWASP MASVS Android APK decompiler, secret scanner, and live website & API vulnerability scanner. Detect leaked API keys, TLS/CORS misconfigurations, and debug backdoors in seconds.';
+  'Zero-install OWASP MASVS Android APK security scanner, secret scanner, and live website & API vulnerability scanner. Detect leaked API keys, TLS/CORS misconfigurations, and debug backdoors in seconds.';
 
 function setMetaTag(selector: string, attr: 'content' | 'href', value: string) {
   const el = document.querySelector(selector);
@@ -159,10 +159,22 @@ export const BlogPage: React.FC<BlogPageProps> = ({
     return [...sameCat, ...others].slice(0, 3);
   }, [activePost]);
 
-  const handleCopyPatch = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 1800);
+  const handleCopyPatch = async (code: string) => {
+
+    try {
+
+      await navigator.clipboard.writeText(code);
+
+      setCopiedCode(true);
+
+      setTimeout(() => setCopiedCode(false), 1800);
+
+    } catch {
+
+      setCopiedCode(false);
+
+    }
+
   };
 
   // ── ARTICLE READER VIEW (/blog/:slug) ──
