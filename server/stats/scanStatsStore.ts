@@ -493,3 +493,19 @@ export async function incrementDurableGuestQuota(key: string, ttlSeconds = 17280
   memoryGuestQuotaMap.set(key, merged);
   return merged;
 }
+
+export async function decrementDurableGuestQuota(key: string): Promise<number> {
+  const nextLocal = Math.max(0, (memoryGuestQuotaMap.get(key) ?? 0) - 1);
+  memoryGuestQuotaMap.set(key, nextLocal);
+  if (!getUpstashConfig()) return nextLocal;
+  const res = await runUpstashPipeline([['DECR', key]]);
+  let remote = res ? Number(res[0]?.result) : NaN;
+  if (!Number.isFinite(remote)) remote = nextLocal;
+  if (remote < 0) {
+    await runUpstashPipeline([['SET', key, 0]]);
+    remote = 0;
+  }
+  const merged = Math.max(0, Math.min(nextLocal, remote));
+  memoryGuestQuotaMap.set(key, merged);
+  return merged;
+}
