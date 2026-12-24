@@ -13,6 +13,7 @@ import {
 import type { AccountPlan, UserAccount } from '../types/account';
 import type { LegalDocId } from '../data/legalDocs';
 import { LiveScanTelemetryBar } from './LiveScanTelemetryBar';
+import { PLAN_POLICIES } from '../data/planPolicy';
 
 interface HomepageSectionsProps {
   currentUser: UserAccount | null;
@@ -240,7 +241,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                 <span>Free &amp; Pro Plans</span>
               </div>
               <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
-                Start free with 1 app or site/month. Upgrade to Pro for copy-paste patches and 75 MB APKs.
+                Start free with {PLAN_POLICIES.free.monthlyUniqueTargets} app or site/month. Upgrade to Pro for copy-paste patches and {PLAN_POLICIES.pro.maxApkMb} MB APKs.
               </p>
             </div>
             <div>

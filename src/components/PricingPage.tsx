@@ -16,6 +16,7 @@ import type { AccountPlan, UserAccount } from '../types/account';
 import type { LegalDocId } from '../data/legalDocs';
 import {
   PLAN_DISPLAY_CARDS,
+  PLAN_POLICIES,
   PRICING_COMPARISON_GROUPS,
   type ComparisonCell,
   type ComparisonGroup,
@@ -42,9 +43,9 @@ const TIER_SPEC_META: Record<
   AccountPlan,
   { index: string; slots: string; maxApk: string; accent: 'neutral' | 'emerald' | 'cyan' }
 > = {
-  free: { index: '01', slots: '1 slot/mo', maxApk: '25 MB APK', accent: 'neutral' },
-  pro: { index: '02', slots: '15 slots/mo', maxApk: '75 MB APK', accent: 'emerald' },
-  agency: { index: '03', slots: '60 slots/mo', maxApk: '150 MB APK', accent: 'cyan' },
+  free: { index: '01', slots: `${PLAN_POLICIES.free.monthlyUniqueTargets} slot/mo`, maxApk: `${PLAN_POLICIES.free.maxApkMb} MB APK`, accent: 'neutral' },
+  pro: { index: '02', slots: `${PLAN_POLICIES.pro.monthlyUniqueTargets} slots/mo`, maxApk: `${PLAN_POLICIES.pro.maxApkMb} MB APK`, accent: 'emerald' },
+  agency: { index: '03', slots: `${PLAN_POLICIES.agency.monthlyUniqueTargets} slots/mo`, maxApk: `${PLAN_POLICIES.agency.maxApkMb} MB APK`, accent: 'cyan' },
 };
 
 const PRICING_FAQ = [
@@ -111,7 +112,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
   onBack,
   onOpenLegal,
 }) => {
-  const [annualBilling, setAnnualBilling] = useState(true);
+  const [annualBilling, setAnnualBilling] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [mobileFocusPlan, setMobileFocusPlan] = useState<AccountPlan>('pro');
 
@@ -165,7 +166,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
           </h1>
         </div>
         <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Start free with 1 monthly app slot, upgrade to{' '}
+          Start free with {PLAN_POLICIES.free.monthlyUniqueTargets} monthly app/site slot, upgrade to{' '}
           <span className="text-emerald-400 font-semibold">Pro Security</span> for unlimited re-scans &amp; AI Fix Doctor, or scale with{' '}
           <span className="text-cyan-400 font-semibold">Team &amp; Agency</span> for CI/CD API tokens and 150 MB builds.
         </p>
@@ -228,7 +229,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
               </span>
             </span>
             <span className="text-slate-500">
-              Instant activation · 7-day technical refund guarantee
+              Activation after payment confirmation · 7-day technical refund guarantee
             </span>
           </div>
 
