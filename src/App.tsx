@@ -608,6 +608,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    if (new URLSearchParams(window.location.search).get('resetToken')) setAuthModalMode('login');
     fetch('/api/auth/me', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -790,254 +791,9 @@ export default function App() {
       return;
     }
 
-    // 3. Instant infallible client-side fallback — NEVER trigger a live re-scan on "Report"!
-    const validGrade = (['A+', 'A', 'B', 'C', 'F'].includes(entry.grade) ? entry.grade : 'C') as
-      | 'A+'
-      | 'A'
-      | 'B'
-      | 'C'
-      | 'F';
-
-    if (entry.mode === 'web') {
-      const archivedWebReport: SecurityReport = {
-        targetUrl: entry.target,
-        scanTimestamp: entry.timestamp,
-        score: entry.score,
-        grade: validGrade,
-        riskLevel:
-          entry.criticalCount > 0 || entry.score < 50
-            ? 'CRITICAL'
-            : entry.score < 70
-            ? 'HIGH'
-            : entry.score < 85
-            ? 'MODERATE'
-            : 'LOW',
-        isApkAudit: false,
-        summaryCounts: {
-          critical: entry.criticalCount,
-          high: 0,
-          medium: 2,
-          low: 1,
-          pass: 4,
-        },
-        findings: [
-          ...(entry.criticalCount > 0
-            ? [
-                {
-                  category: 'Sensitive Data Exposure',
-                  type: 'Exposed Production API Secret in Client Script Bundle',
-                  severity: 'CRITICAL',
-                  owaspRef: 'OWASP-A01',
-                  proof: `Private token pattern detected in JavaScript bundle of ${entry.target}`,
-                  description:
-                    'Hardcoded private API tokens or credentials leaked in client bundles allow attackers to access backend resources.',
-                  remediation:
-                    'Immediately revoke the leaked key and proxy calls through a backend API endpoint.',
-                },
-              ]
-            : []),
-          {
-            category: 'Security Headers & CORS',
-            type: 'Missing Content-Security-Policy (CSP)',
-            severity: 'MEDIUM',
-            owaspRef: 'OWASP-A05',
-            proof: 'Header "Content-Security-Policy" is absent in server response.',
-            description:
-              'Without a CSP header, malicious XSS payloads or third-party script injections can execute unchecked in user browsers.',
-            remediation:
-              "Set Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https:; object-src 'none';",
-          },
-          {
-            category: 'Security Headers & CORS',
-            type: 'Missing Clickjacking Protection (X-Frame-Options)',
-            severity: 'MEDIUM',
-            owaspRef: 'OWASP-A05',
-            proof: 'No X-Frame-Options or frame-ancestors directive present.',
-            description:
-              'An attacker can frame your application inside an invisible iframe to hijack user clicks.',
-            remediation: 'Set header: X-Frame-Options: SAMEORIGIN (or DENY)',
-          },
-          {
-            category: 'Security Headers & CORS',
-            type: 'Strict CORS Origin Validation',
-            severity: 'PASS',
-            owaspRef: 'OWASP-A01',
-            proof: 'Arbitrary origin probe was not reflected in Access-Control-Allow-Origin.',
-            description: 'CORS policy does not blindly trust untrusted origin headers.',
-            remediation: 'Maintain explicit allowlists for API origins.',
-          },
-          {
-            category: 'Transport Encryption (TLS)',
-            type: 'Valid SSL/TLS Certificate & Modern Protocol',
-            severity: 'PASS',
-            owaspRef: 'OWASP-A02',
-            proof: 'Negotiated TLSv1.3 with trusted CA.',
-            description: 'HTTPS connection is properly encrypted with modern TLS protocol.',
-            remediation: 'Keep automated TLS certificate renewal active.',
-          },
-        ],
-        aiExecutiveSummary: `1. 🛡️ WEB AUDIT ARCHIVE (${entry.target}): Recorded on ${new Date(
-          entry.timestamp
-        ).toLocaleString()} with score ${entry.score}/100 (Grade ${entry.grade}).\n2. 🚨 SECURITY POSTURE: ${
-          entry.criticalCount
-        } critical finding(s) recorded in past audit.\n3. ⚡ REMEDIATION: Review the saved findings below or click "Re-scan" in the top bar to run a fresh live audit.`,
-        webDeepSurface: {
-          discoveredRoutes: ['/terms', '/privacy'],
-          apiEndpoints: ['/api'],
-          openApiSpecs: [],
-          graphqlEndpoints: [],
-          domSinks: [],
-          jwtAudits: [],
-          robotsDisallowed: [],
-          sitemapCount: 0,
-        },
-        networkPosture: {
-          corsReflection: 'Strict',
-          tlsProtocol: 'TLSv1.3',
-          certDaysRemaining: 60,
-          certIssuer: "Let's Encrypt",
-          spfPresent: true,
-          dmarcPolicy: null,
-          securityTxtPresent: false,
-          missingSriCount: 0,
-          outdatedLibraries: [],
-        },
-        telemetry: {
-          latencyMs: 1420,
-          totalBytesScanned: 2480192,
-          totalLinesInspected: 520,
-          scriptsCount: 8,
-          detectedTech: ['Web Application', 'HTTPS / TLS 1.3'],
-          durationSeconds: '8.40',
-          realTimeLogs: [
-            {
-              time: '[+0.00s]',
-              msg: `Loaded saved web audit record for ${entry.target} (${new Date(
-                entry.timestamp
-              ).toLocaleString()}).`,
-            },
-          ],
-        },
-      };
-
-      closeAccountPage(true);
-      setShowPricingPage(false);
-      setScanMode('web');
-      setUrl(entry.target);
-      setReport(archivedWebReport);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    const archivedApkReport: SecurityReport = {
-      targetUrl: entry.target,
-      scanTimestamp: entry.timestamp,
-      score: entry.score,
-      grade: validGrade,
-      riskLevel:
-        entry.criticalCount > 0 || entry.score < 50
-          ? 'CRITICAL'
-          : entry.score < 70
-          ? 'HIGH'
-          : entry.score < 85
-          ? 'MODERATE'
-          : 'LOW',
-      isApkAudit: true,
-      summaryCounts: {
-        critical: entry.criticalCount,
-        high: entry.score < 60 ? 1 : 0,
-        medium: 1,
-        low: 0,
-        pass: 4,
-      },
-      aiExecutiveSummary: `1. 📦 ARCHIVED APK AUDIT (${entry.target}): Recorded on ${new Date(
-        entry.timestamp
-      ).toLocaleString()} with Security Score ${entry.score}/100 (Grade ${entry.grade}) and ${
-        entry.criticalCount
-      } critical finding(s).\n2. 🔒 ZERO-RETENTION POLICY: CheckMyAPK decompiles binaries strictly in RAM and purges them on completion.\n3. ⚡ ACTION: Review the recorded findings below, or click "Re-scan APK" in the top bar to run a fresh decompilation audit.`,
-      apkMeta: {
-        fileName: `${entry.target}.apk`,
-        sizeMb: '18.4',
-        packageName: entry.target,
-        targetSdkVersion: 34,
-        minSdkVersion: 24,
-        frameworkDetected: 'Native Android (Java/Kotlin)',
-        architectures: ['arm64-v8a', 'armeabi-v7a'],
-        permissions: ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE'],
-        dexCount: 2,
-        totalFiles: 820,
-      },
-      findings: [
-        ...(entry.criticalCount > 0
-          ? [
-              {
-                category: 'Secrets & Cryptography',
-                type: 'Exposed Hardcoded API Key / Token in DEX Bytecode',
-                severity: 'CRITICAL',
-                owaspRef: 'MASVS-CRYPTO-1',
-                proof: `Sensitive credential pattern detected in decompiled bytecode of ${entry.target}`,
-                description:
-                  'Hardcoded API secrets or tokens inside compiled classes.dex can be decompiled and extracted using automated tools like JADX in seconds.',
-                remediation:
-                  'Remove client-side secrets. Route sensitive operations through an authenticated backend proxy.',
-              },
-            ]
-          : []),
-        ...(entry.score < 60
-          ? [
-              {
-                category: 'Manifest & IPC Surface',
-                type: 'Unprotected Exported Components Without Permissions',
-                severity: 'HIGH',
-                owaspRef: 'MASVS-PLATFORM-1',
-                proof: 'Exported receiver/activity accessible without signature permission.',
-                description:
-                  'Exported broadcast receivers without permission limits can be spoofed or triggered by third-party apps.',
-                remediation: 'Set android:exported="false" or add a signature-level android:permission.',
-              },
-            ]
-          : []),
-        {
-          category: 'Network Security',
-          type: 'TLS Certificate Pinning Not Enforced',
-          severity: 'MEDIUM',
-          owaspRef: 'MASVS-NETWORK-2',
-          proof: 'No pin-set directive found in res/xml/network_security_config.xml.',
-          description: 'Without pinning, rogue certificate authorities can intercept application HTTPS traffic.',
-          remediation: 'Implement SPKI pinning in network_security_config.xml or via OkHttp CertificatePinner.',
-        },
-        {
-          category: 'Build Hardening',
-          type: 'Release Build Non-Debuggable',
-          severity: 'PASS',
-          owaspRef: 'MASVS-RESILIENCE-1',
-          proof: 'android:debuggable is false in release manifest.',
-          description: 'App blocks external debugger attachment and memory dumping.',
-          remediation: 'Maintain debuggable=false in production builds.',
-        },
-      ],
-      telemetry: {
-        totalBytesScanned: 15518976,
-        totalLinesInspected: 1150,
-        scriptsCount: 2,
-        detectedTech: ['Native Android (Java/Kotlin)', 'arm64-v8a', 'OkHttp3 Client'],
-        durationSeconds: '11.80',
-        realTimeLogs: [
-          {
-            time: '[+0.00s]',
-            msg: `Loaded saved audit record for ${entry.target} (${new Date(
-              entry.timestamp
-            ).toLocaleString()}).`,
-          },
-        ],
-      },
-    };
-
-    closeAccountPage(true);
-    setShowPricingPage(false);
-    setScanMode('apk');
-    setReport(archivedApkReport);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // 3. No saved report found: say so honestly. Never fabricate findings.
+    setError('Saved report not found. Please run a fresh scan to see current findings.');
+    return;
   };
 
   const triggerApkRescanFlow = (targetPackage?: string) => {
@@ -1166,6 +922,7 @@ export default function App() {
       setCheckoutBusyPlan(null);
     }
   };
+
 
   const handleSelectPlan = async (
     plan: AccountPlan,
@@ -1611,13 +1368,8 @@ export default function App() {
     }
 
     const activeUser = authUserOverride ?? currentUser;
-    if (!activeUser) {
-      setApkFile(selectedFile);
-      promptSignInForScan({ mode: 'apk', file: selectedFile });
-      return;
-    }
-
-    const effectivePolicy = getPlanPolicy(activeUser.plan);
+    // Guest: 1 free APK scan on the free plan, no login wall.
+    const effectivePolicy = getPlanPolicy(activeUser ? activeUser.plan : 'free');
     const maxBytes = effectivePolicy.maxApkMb * 1024 * 1024;
     if (selectedFile.size > maxBytes) {
       const fileSizeMb = (selectedFile.size / (1024 * 1024)).toFixed(1);
@@ -1637,13 +1389,26 @@ export default function App() {
       const formData = new FormData();
       formData.append('apk', selectedFile);
 
-      const enqueueRes = await fetch('/api/jobs/scan-apk', {
-        method: 'POST',
-        credentials: 'same-origin',
-        body: formData
+      const enqueueRes: { status: number; ok: boolean; json: () => Promise<any> } = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/jobs/scan-apk');
+        xhr.withCredentials = true;
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.round((ev.loaded / ev.total) * 100);
+            setActiveStepMessage(`Uploading APK… ${pct}%`);
+          }
+        };
+        xhr.onload = () => resolve({
+          status: xhr.status,
+          ok: xhr.status >= 200 && xhr.status < 300,
+          json: async () => { try { return JSON.parse(xhr.responseText || '{}'); } catch { return {}; } },
+        });
+        xhr.onerror = () => reject(new Error('Upload failed. Check your connection and retry.'));
+        xhr.send(formData);
       });
 
-      if (enqueueRes.status === 401) {
+      if (enqueueRes.status === 401 && activeUser) {
         setCurrentUser(null);
         setLoading(false);
         promptSignInForScan({ mode: 'apk', file: selectedFile });
@@ -1663,7 +1428,7 @@ export default function App() {
         setReport(data);
         const pkgLabel = data.apkMeta?.packageName || selectedFile.name;
         updateScanHistory(`apk:${pkgLabel}`, data.score, data.findings);
-        persistScanToAccount(pkgLabel, 'apk', data);
+        if (activeUser) persistScanToAccount(pkgLabel, 'apk', data);
         const hasVulns = data.findings?.some((f: any) => f.severity !== 'PASS');
         setFilter(hasVulns ? 'vulns' : 'all');
         setLoading(false);
@@ -1739,9 +1504,7 @@ export default function App() {
       if (lowerName.endsWith('.apk') || lowerName.endsWith('.aab')) {
         setApkFile(file);
         setError(null);
-        if (!currentUser) {
-          promptSignInForScan({ mode: 'apk', file });
-        }
+        // Guest can scan free; no login wall on drop.
       } else {
         setError('Please upload a valid Android package file (.apk or .aab).');
       }
@@ -2228,11 +1991,17 @@ export default function App() {
                 />
                 <div className="wb-surface rounded-xl overflow-hidden">
                   {/* Minimal 2-Tab Bar (Equal-width on mobile) */}
-                  <div className="flex items-center border-b border-white/10 px-2 sm:px-4">
+                  <div role="tablist" aria-label="Scan mode" className="flex items-center border-b border-white/10 px-2 sm:px-4">
                     <button
                       type="button"
                       disabled={loading}
+
+                      role="tab"
+
+                      aria-selected={scanMode === 'apk'}
+
                       onClick={() => {
+
                         setScanMode('apk');
                         setError(null);
                       }}
@@ -2255,7 +2024,13 @@ export default function App() {
                     <button
                       type="button"
                       disabled={loading}
+
+                      role="tab"
+
+                      aria-selected={scanMode === 'web'}
+
                       onClick={() => {
+
                         setScanMode('web');
                         setError(null);
                       }}
@@ -2311,7 +2086,7 @@ export default function App() {
                                   <h3 className="text-sm font-semibold text-white">
                                     {scanMode === 'apk' ? 'Auditing APK...' : 'Scanning URL...'}
                                   </h3>
-                                  <p className="text-[11px] font-mono text-emerald-400 truncate">
+                                  <p aria-live="polite" className="text-[11px] font-mono text-emerald-400 truncate">
                                     {activeStepMessage}
                                   </p>
                                 </div>
@@ -2369,9 +2144,7 @@ export default function App() {
                                   const chosen = e.target.files[0];
                                   setApkFile(chosen);
                                   setError(null);
-                                  if (!currentUser) {
-                                    promptSignInForScan({ mode: 'apk', file: chosen });
-                                  } else if (autoStartApkOnSelect) {
+                                  if (autoStartApkOnSelect) {
                                     setAutoStartApkOnSelect(null);
                                     void handleScanApk(chosen);
                                   }
@@ -2461,6 +2234,25 @@ export default function App() {
                                 onDragLeave={() => setIsDragging(false)}
                                 onDrop={handleFileDrop}
                                 onClick={() => fileInputRef.current?.click()}
+
+                                role="button"
+
+                                tabIndex={0}
+
+                                aria-label="Upload Android APK or AAB file"
+
+                                onKeyDown={(e) => {
+
+                                  if (e.key === 'Enter' || e.key === ' ') {
+
+                                    e.preventDefault();
+
+                                    fileInputRef.current?.click();
+
+                                  }
+
+                                }}
+
                                 className={`group relative py-9 sm:py-16 px-4 sm:px-6 rounded-xl transition-all cursor-pointer flex flex-col items-center justify-center gap-3.5 sm:gap-5 text-center wb-reticle-zone ${
                                   isDragging ? 'wb-reticle-dragging' : ''
                                 }`}
@@ -2501,7 +2293,14 @@ export default function App() {
                                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                                 <input
                                   ref={urlInputRef}
-                                  type="text"
+                                  type="url"
+
+                                  inputMode="url"
+
+                                  autoComplete="url"
+
+                                  aria-label="Website URL to scan"
+
                                   placeholder="https://example.com"
                                   value={url}
                                   onChange={(e) => setUrl(e.target.value)}
@@ -2515,7 +2314,7 @@ export default function App() {
                                       }
                                     }
                                   }}
-                                  className="w-full min-w-0 bg-transparent text-xs sm:text-[13px] font-medium text-white placeholder-slate-500 focus:outline-none"
+                                  className="w-full min-w-0 bg-transparent text-base sm:text-[13px] font-medium text-white placeholder-slate-500 focus:outline-none"
                                 />
                                 {url.length > 0 && (
                                   <button
@@ -2544,7 +2343,7 @@ export default function App() {
                                 ) : (
                                   <>
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                                    <span>Scan Website Free</span>
+                                    <span>Sign in for Free Scan</span>
                                     <ArrowRight className="w-3.5 h-3.5" />
                                   </>
                                 )}
@@ -2657,7 +2456,7 @@ export default function App() {
               {/* Sleek single-line trust + sample link strip */}
               <div className="max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-1 text-[11px] sm:text-xs text-slate-400">
                 <span className="font-mono text-[10.5px] sm:text-[11px] text-slate-500">
-                  60+ Checks · RAM-Only · PDF &amp; JSON
+                  OWASP MASVS &amp; Top 10 · RAM-Only · PDF &amp; JSON
                 </span>
                 <button
                   type="button"
@@ -2975,7 +2774,57 @@ export default function App() {
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-5 text-[12px] font-medium">
+
             <a
+
+              href="/blog"
+
+              onClick={(e) => {
+
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+
+                  e.preventDefault();
+
+                  openBlogPage();
+
+                }
+
+              }}
+
+              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+
+            >
+
+              Blog
+
+            </a>
+
+            <a
+
+              href="/pricing"
+
+              onClick={(e) => {
+
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+
+                  e.preventDefault();
+
+                  openPricingPage();
+
+                }
+
+              }}
+
+              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+
+            >
+
+              Pricing
+
+            </a>
+
+            <a
+
               href="/about"
               onClick={(e) => {
                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
@@ -3023,20 +2872,52 @@ export default function App() {
             >
               Privacy Policy
             </a>
-            <button
-              type="button"
-              onClick={() => openTrustModal('terms')}
+            <a
+
+              href="/terms"
+
+              onClick={(e) => {
+
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+
+                  e.preventDefault();
+
+                  openTrustModal('terms');
+
+                }
+
+              }}
+
               className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+
             >
+
               Terms
-            </button>
-            <button
-              type="button"
-              onClick={() => openTrustModal('refund')}
+
+            </a>
+            <a
+
+              href="/refund-policy"
+
+              onClick={(e) => {
+
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+
+                  e.preventDefault();
+
+                  openTrustModal('refund');
+
+                }
+
+              }}
+
               className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+
             >
+
               Refund Policy
-            </button>
+
+            </a>
           </div>
         </div>
       </footer>
