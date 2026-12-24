@@ -108,6 +108,21 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Accept example.com, www.example.com, EXAMPLE.COM/, HTTP(S):// in any case.
+function normalizeWebsiteUrl(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\s+/g, '');
+  if (!trimmed) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (!parsed.hostname.includes('.')) return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
@@ -968,7 +983,8 @@ app.get('/api/domain-verify/challenge', (req, res) => {
   }
   const raw = typeof req.query.targetUrl === 'string' ? req.query.targetUrl.trim() : '';
   if (!raw) return res.status(400).json({ error: 'targetUrl query parameter is required.' });
-  const normalized = raw.startsWith('http://') || raw.startsWith('https://') ? raw : `https://${raw}`;
+  const normalized = normalizeWebsiteUrl(raw);
+  if (!normalized) return res.status(400).json({ error: 'Invalid targetUrl format.' });
   try {
     return res.json(getDomainVerificationChallenge(normalized));
   } catch {
@@ -1123,10 +1139,12 @@ app.post('/api/scan', async (req, res) => {
     });
   }
 
-  targetUrl = targetUrl.trim();
-  if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
-    targetUrl = `https://${targetUrl}`;
+  const normalizedTarget = normalizeWebsiteUrl(targetUrl);
+  if (!normalizedTarget) {
+    await refundWebQuota();
+    return res.status(400).json({ error: 'Please provide a valid target URL, e.g. example.com' });
   }
+  targetUrl = normalizedTarget;
 
   log(`Target identified: ${targetUrl}`);
 
