@@ -53,6 +53,7 @@ import {
   recordUserScan,
   getSavedScanReport,
   consumeScanTargetQuota,
+  releaseScanTargetQuota,
   getAccountPlanById,
   updateAccountPlan,
   updateAccountBilling,
@@ -97,6 +98,7 @@ import {
   getDurableGuestQuotaCount,
   getLiveScanStats,
   incrementDurableGuestQuota,
+  decrementDurableGuestQuota,
   recordCompletedScan,
   subscribeScanStats,
 } from './server/stats/scanStatsStore.ts';
@@ -1041,6 +1043,22 @@ app.post('/api/scan', async (req, res) => {
   let guestIpKey: string | null = null;
   let guestCookieKey: string | null = null;
   let guestCookieToken: string | null = null;
+  let guestReserved = false;
+  let quotaConsumedHost: string | null = null;
+  const refundWebQuota = async () => {
+    if (quotaConsumedHost) {
+      releaseScanTargetQuota({ userId: isAuthenticated ? uid : null, clientIp, mode: 'web', rawTarget: quotaConsumedHost });
+      quotaConsumedHost = null;
+    }
+    if (guestReserved && guestIpKey && guestCookieKey) {
+      guestReserved = false;
+      const [ipNow, ckNow] = await Promise.all([
+        decrementDurableGuestQuota(guestIpKey),
+        decrementDurableGuestQuota(guestCookieKey),
+      ]);
+      if (guestCookieToken) setGuestQuotaCookie(res, req, todayUtc, Math.max(ipNow, ckNow), guestCookieToken);
+    }
+  };
 
   if (!isAuthenticated) {
     if (!guestPolicy.enabled) {
@@ -1074,6 +1092,7 @@ app.post('/api/scan', async (req, res) => {
       incrementDurableGuestQuota(guestCookieKey),
     ]);
     const reservedCount = Math.max(newIpCount, newCkCount, effectiveUsed + 1);
+    guestReserved = true;
     setGuestQuotaCookie(res, req, todayUtc, reservedCount, cookieState.token);
     guestScansRemaining = Math.max(0, guestPolicy.dailyLimit - reservedCount);
   }
@@ -1093,10 +1112,12 @@ app.post('/api/scan', async (req, res) => {
   let { targetUrl, authHeader, authCookie } = req.body;
 
   if (!targetUrl || typeof targetUrl !== 'string') {
+    await refundWebQuota();
     return res.status(400).json({ error: 'Please provide a valid target URL.' });
   }
 
   if ((authHeader || authCookie) && !policy.features.authenticatedWebScan) {
+    await refundWebQuota();
     return res.status(403).json({
       error: 'Authenticated Bearer JWT / Cookie API auditing requires Pro Security ($15/mo) or Team & Agency ($79/mo).',
     });
@@ -1115,6 +1136,7 @@ app.post('/api/scan', async (req, res) => {
     // DNS-Rebinding + Private CIDR + Metadata SSRF Protection Guard
     const ssrfCheck = await validateTargetSafety(targetUrl, { isProd: IS_PROD });
     if (!ssrfCheck.allowed) {
+      await refundWebQuota();
       return res.status(400).json({ error: ssrfCheck.reason || 'Blocked by SSRF security policy.' });
     }
 
@@ -1126,8 +1148,10 @@ app.post('/api/scan', async (req, res) => {
       rawTarget: parsedUrl.hostname,
     });
     if (!quota.allowed) {
+      await refundWebQuota();
       return res.status(429).json({ error: quota.message || 'Monthly audit quota reached.' });
     }
+    quotaConsumedHost = parsedUrl.hostname;
     log(
       `Plan check (${policy.name}): ${quota.isRescan ? 'Re-scan' : 'New target'} #${quota.targetScanCount} • ${quota.monthlyAppsUsed}/${quota.monthlyAppLimit} unique app/site slots used this month.`
     );
@@ -1159,6 +1183,7 @@ app.post('/api/scan', async (req, res) => {
         initialRes = await fetchTargetOnce(12000);
       } catch (fetchErr: any) {
         log(`Connection failed: ${fetchErr.message}`);
+        await refundWebQuota();
         return res.status(400).json({
           error: `Could not connect to ${targetUrl}. Please ensure the server is online. (${fetchErr.message})`
         });
@@ -1170,6 +1195,7 @@ app.post('/api/scan', async (req, res) => {
     if (finalResolvedUrl !== targetUrl) {
       const redirectCheck = await validateTargetSafety(finalResolvedUrl, { isProd: IS_PROD });
       if (!redirectCheck.allowed) {
+        await refundWebQuota();
         return res.status(400).json({
           error: `Target redirected to blocked internal resource: ${redirectCheck.reason}`
         });
@@ -1419,6 +1445,7 @@ app.post('/api/scan', async (req, res) => {
 
   } catch (err: any) {
     console.error('[SecureAppAI] Scan error:', err);
+    await refundWebQuota();
     return res.status(500).json({ error: err.message || 'An unexpected error occurred during security audit.' });
   }
 });
@@ -1818,10 +1845,10 @@ function apkUploadGate(req: express.Request, res: express.Response, next: expres
     });
 }
 
-function authorizeApkRequest(
+async function authorizeApkRequest(
   req: express.Request,
   res: express.Response
-): { buffer: Buffer; fileName: string; policy: PlanPolicy; packageName: string } | null {
+): Promise<{ buffer: Buffer; fileName: string; policy: PlanPolicy; packageName: string; uid: string | null; isGuest: boolean; clientIp: string; ownerKey: string; guestIpKey: string | null; guestCookieKey: string | null } | null> {
   const clientIp = getClientIp(req);
   const apkRate = checkClientRateLimit(clientIp, 'apk');
   if (!apkRate.allowed) {
@@ -1868,17 +1895,60 @@ function authorizeApkRequest(
     return null;
   }
 
+  // Guest daily APK limit (default 1/day) via durable IP + cookie keys.
+  let guestIpKey: string | null = null;
+  let guestCookieKey: string | null = null;
+  let ownerKey = uid ? `u:${uid}` : '';
+  if (isGuest) {
+    if (String(process.env.ALLOW_GUEST_APK_SCAN ?? 'true').trim().toLowerCase() === 'false') {
+      releaseScanTargetQuota({ userId: null, clientIp, mode: 'apk', rawTarget: packageName });
+      res.status(401).json({ error: 'Please sign in to run an Android APK security audit.', code: 'AUTH_REQUIRED' });
+      return null;
+    }
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const cookieState = getGuestCookieCountToday(req, todayUtc);
+    ownerKey = `g:${hashQuotaId(cookieState.token)}`;
+    guestIpKey = `checkmyapk:guest:apk:ip:${todayUtc}:${hashQuotaId(clientIp)}`;
+    guestCookieKey = `checkmyapk:guest:apk:ck:${todayUtc}:${hashQuotaId(cookieState.token)}`;
+    const rawLimit = Number(process.env.GUEST_DAILY_APK_SCAN_LIMIT ?? 1);
+    const dailyLimit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(20, Math.floor(rawLimit)) : 1;
+    const [ipUsed, ckUsed] = await Promise.all([
+      getDurableGuestQuotaCount(guestIpKey),
+      getDurableGuestQuotaCount(guestCookieKey),
+    ]);
+    if (Math.max(ipUsed, ckUsed) >= dailyLimit) {
+      releaseScanTargetQuota({ userId: null, clientIp, mode: 'apk', rawTarget: packageName });
+      res.status(429).json({ error: `Free guest APK limit reached (${dailyLimit}/${dailyLimit} today). Create a free account to continue.`, code: 'GUEST_LIMIT_REACHED' });
+      return null;
+    }
+    await Promise.all([incrementDurableGuestQuota(guestIpKey), incrementDurableGuestQuota(guestCookieKey)]);
+    setGuestQuotaCookie(res, req, todayUtc, cookieState.count, cookieState.token);
+  }
+
   return {
     buffer: checked.buffer,
     fileName: checked.fileName!,
     policy,
     packageName,
+    uid: isGuest ? null : uid,
+    isGuest,
+    clientIp,
+    ownerKey,
+    guestIpKey,
+    guestCookieKey,
   };
+}
+
+async function refundApkQuota(authApk: { uid: string | null; clientIp: string; packageName: string; guestIpKey: string | null; guestCookieKey: string | null }) {
+  releaseScanTargetQuota({ userId: authApk.uid, clientIp: authApk.clientIp, mode: 'apk', rawTarget: authApk.packageName });
+  if (authApk.guestIpKey && authApk.guestCookieKey) {
+    await Promise.all([decrementDurableGuestQuota(authApk.guestIpKey), decrementDurableGuestQuota(authApk.guestCookieKey)]);
+  }
 }
 
 // 📱 MOBILE APK DEEP SECURITY AUDIT ENDPOINT (Sync Direct Response)
 app.post('/api/scan-apk', apkUploadGate, async (req, res) => {
-  const authApk = authorizeApkRequest(req, res);
+  const authApk = await authorizeApkRequest(req, res);
   if (!authApk) return;
   try {
     const result = await runApkAuditPipeline(authApk.buffer, authApk.fileName);
@@ -1886,20 +1956,20 @@ app.post('/api/scan-apk', apkUploadGate, async (req, res) => {
     return res.json(result);
   } catch (err: any) {
     console.error('[ApkAudit] Scan error:', err);
+    await refundApkQuota(authApk);
     return res.status(500).json({ error: err.message || 'Failed to parse and audit APK file.' });
   }
 });
 
 // ⚙️ ASYNC WORKER QUEUE ENDPOINT (Concurrency-Capped Non-blocking APK Deep Audit + SSE Stream)
-app.post('/api/jobs/scan-apk', apkUploadGate, (req, res) => {
-  const authApk = authorizeApkRequest(req, res);
-  if (!authApk) return;
-
+app.post('/api/jobs/scan-apk', apkUploadGate, async (req, res) => {
   if (getQueueCapacity().isFull) {
     return res.status(503).json({ error: 'APK worker queue is at capacity right now. Please retry in a few seconds.' });
   }
+  const authApk = await authorizeApkRequest(req, res);
+  if (!authApk) return;
 
-  const job = createScanJob('apk', `${authApk.fileName} (${authApk.packageName})`, authApk.policy.priorityQueue);
+  const job = createScanJob('apk', `${authApk.fileName} (${authApk.packageName})`, authApk.policy.priorityQueue, authApk.ownerKey);
   let apkBuffer: Buffer | null = authApk.buffer;
   const fileName = authApk.fileName;
 
@@ -1915,6 +1985,7 @@ app.post('/api/jobs/scan-apk', apkUploadGate, (req, res) => {
         completeScanJob(job.id, report);
       } catch (err: any) {
         console.error(`[AsyncJob ${job.id}] Failed:`, err);
+        await refundApkQuota(authApk);
         failScanJob(job.id, err?.message || 'Async APK audit failed.');
       } finally {
         // Allow immediate garbage collection of large 10-150MB APK binary buffer
@@ -1925,6 +1996,7 @@ app.post('/api/jobs/scan-apk', apkUploadGate, (req, res) => {
   );
 
   if (!accepted) {
+    await refundApkQuota(authApk);
     failScanJob(job.id, 'APK worker queue saturated.');
     apkBuffer = null;
     return res.status(503).json({ error: 'APK worker queue is busy. Please try again shortly.' });
@@ -1940,17 +2012,28 @@ app.post('/api/jobs/scan-apk', apkUploadGate, (req, res) => {
   });
 });
 
+function jobOwnerKeyForRequest(req: express.Request): string {
+  const uid = getAuthenticatedUserId(req);
+  if (uid && getAccountById(uid)) return `u:${uid}`;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  return `g:${hashQuotaId(getGuestCookieCountToday(req, todayUtc).token)}`;
+}
+function publicJob(job: any) {
+  const { ownerKey, ...rest } = job || {};
+  return rest;
+}
+
 app.get('/api/jobs/:jobId', (req, res) => {
   const job = getScanJob(req.params.jobId);
-  if (!job) {
+  if (!job || (job.ownerKey && job.ownerKey !== jobOwnerKeyForRequest(req))) {
     return res.status(404).json({ error: 'Audit job not found or expired.' });
   }
-  return res.json(job);
+  return res.json(publicJob(job));
 });
 
 app.get('/api/jobs/:jobId/stream', (req, res) => {
   const job = getScanJob(req.params.jobId);
-  if (!job) {
+  if (!job || (job.ownerKey && job.ownerKey !== jobOwnerKeyForRequest(req))) {
     return res.status(404).json({ error: 'Audit job not found or expired.' });
   }
 
@@ -1960,7 +2043,7 @@ app.get('/api/jobs/:jobId/stream', (req, res) => {
   res.flushHeaders?.();
 
   const sendUpdate = (snapshot: any) => {
-    res.write(`data: ${JSON.stringify(snapshot)}\n\n`);
+    res.write(`data: ${JSON.stringify(publicJob(snapshot))}\n\n`);
     if (snapshot.status === 'completed' || snapshot.status === 'failed') {
       unsubscribe();
       res.end();
