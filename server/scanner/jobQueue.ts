@@ -21,6 +21,7 @@ export interface ScanJob {
   updatedAt: number;
   result?: any;
   error?: string;
+  ownerKey?: string;
 }
 
 const JOB_TTL_MS = 30 * 60 * 1000;
@@ -106,7 +107,7 @@ export function getQueueCapacity(): { activeWorkers: number; queuedCount: number
   };
 }
 
-export function createScanJob(kind: 'apk' | 'web', targetName: string, priority = false): ScanJob {
+export function createScanJob(kind: 'apk' | 'web', targetName: string, priority = false, ownerKey?: string): ScanJob {
   pruneJobs();
   const id = `job_${crypto.randomBytes(8).toString('hex')}`;
   const now = Date.now();
@@ -128,7 +129,8 @@ export function createScanJob(kind: 'apk' | 'web', targetName: string, priority 
     queuePosition: pos,
     logs: [{ time: '[+0.00s]', msg: `Job ${id} queued for ${targetName}${priority ? ' [Priority Agency]' : ''}` }],
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
+    ownerKey
   };
   jobs.set(id, job);
   return job;
