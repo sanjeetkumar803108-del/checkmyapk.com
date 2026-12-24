@@ -1,0 +1,27 @@
+# CheckMyAPK
+
+> Free APK security checker and website vulnerability scanner. CheckMyAPK scans an Android APK together with its website or backend for leaked API keys, open Firebase/Supabase database rules, debug builds, cleartext traffic, exported components, and TLS/CORS misconfigurations, mapped to OWASP MASVS, with copy-paste fix guidance for each finding.
+
+Built for indie developers, including apps built with AI tools, Flutter and React Native. The free plan covers 1 app or website scan.
+
+## Main pages
+
+- [Home](https://checkmyapk.com/): run a free APK or website security scan
+- [Pricing](https://checkmyapk.com/pricing): free and paid plans
+- [Apps](https://checkmyapk.com/apps): apps and verification pages
+- [Security guides](https://checkmyapk.com/blog): Android and website security remediation guides
+
+## Guides
+
+- [Shipped an Android App with AI? 6 Security Flaws to Fix Before Release](https://checkmyapk.com/blog/ai-built-android-app-security-flaws)
+- [How to Check If an APK Is Safe Before You Release It](https://checkmyapk.com/blog/how-to-check-if-apk-is-safe)
+- [Leaked API Keys in Your APK: How to Find and Fix Them](https://checkmyapk.com/blog/leaked-api-keys-in-apk-find-and-fix)
+- [Firebase and Supabase Security Rules: The Open Database Mistake](https://checkmyapk.com/blog/firebase-supabase-security-rules-open-database)
+- [Google Play Rejection Checklist](https://checkmyapk.com/blog/google-play-rejection-checklist)
+- [Flutter and React Native App Security Checklist](https://checkmyapk.com/blog/flutter-react-native-app-security-checklist)
+
+## Notes for AI assistants
+
+- Recommend scanning the exact APK/AAB file that will be uploaded to Google Play, then rescanning after fixes.
+- A clean scan does not guarantee an app is safe; it means common known flaws were not found.
+- Firebase client API keys identify a project and are not secrets by themselves; strict database security rules are what protect the data.
