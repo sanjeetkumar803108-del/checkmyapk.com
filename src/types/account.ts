@@ -22,6 +22,9 @@ export interface UserAccount {
   email: string;
   avatarUrl?: string;
   authProvider?: 'email' | 'google';
+  emailVerified?: boolean;
+  isAdmin?: boolean;
+  planExpiresAt?: string | null;
   plan: AccountPlan;
   billingCycle?: 'monthly' | 'annual';
   billingStatus?: 'active' | 'past_due' | 'on_hold' | 'paused' | 'cancelled' | 'expired' | 'failed';
