@@ -218,7 +218,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
             ['Why does Domain Ownership verification unlock a 15-request burst?',
              'Unverified public domains receive a gentle 4-request rate probe so our scanner never overwhelms third-party sites. Verifying DNS TXT or HTML Meta ownership proves authorization for the full 15-request burst test.'],
             ['Can I export results for Play Store or GitHub PR reviews?',
-             'Yes. Every completed audit includes Print-to-PDF formatting, structured JSON telemetry, downloadable Markdown, and a Copy PR Summary button for Slack or GitHub Pull Requests.'],
+             'Paid plans include Print-to-PDF formatting, structured JSON telemetry, downloadable Markdown, and a Copy PR Summary button for Slack or GitHub Pull Requests. Free scans show the full score and findings in your browser.'],
           ].map(([q, a]) => (
             <div key={q} className="wb-bezel p-1 rounded-xl">
               <div className="wb-surface rounded-lg p-4 h-full space-y-1.5">

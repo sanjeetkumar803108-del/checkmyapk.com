@@ -560,7 +560,7 @@ export const SecurityReportDashboard: React.FC<SecurityReportDashboardProps> = (
                   : 'Viewing report in guest mode'}
               </p>
               <p className="text-[11px] text-slate-400">
-                Sign in free to save scan history, audit Android APKs &amp; unlock full remediation exports.
+                Sign in free to save scan history and audit Android APKs. Full remediation exports are on Pro and Agency plans.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
