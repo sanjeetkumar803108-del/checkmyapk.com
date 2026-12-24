@@ -12,7 +12,7 @@ import axios from 'axios';
  * Never use globally or for external verification APIs (e.g., Gemini key probe).
  */
 export const AUDIT_HTTPS_AGENT = new https.Agent({
-  rejectUnauthorized: false,
+  rejectUnauthorized: true,
   keepAlive: false
 });
 
@@ -94,6 +94,11 @@ function normalizeIp(rawIp: string): string {
   if (lower.startsWith('::ffff:')) {
     const mapped = lower.slice(7);
     if (net.isIPv4(mapped)) return mapped;
+    const hex = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hex) {
+      const hi = parseInt(hex[1], 16), lo = parseInt(hex[2], 16);
+      return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+    }
   }
   return lower;
 }
@@ -149,6 +154,12 @@ export async function validateTargetSafety(
     return { allowed: false, reason: 'Only http:// and https:// URLs are permitted.', resolvedIps: [], isLoopback: false };
   }
 
+  if (parsed.username || parsed.password) {
+    return { allowed: false, reason: 'URLs with embedded credentials are blocked.', resolvedIps: [], isLoopback: false };
+  }
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    return { allowed: false, reason: 'Only ports 80 and 443 are permitted.', resolvedIps: [], isLoopback: false };
+  }
   const hostLower = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!hostLower) {
     return { allowed: false, reason: 'Target hostname is missing.', resolvedIps: [], isLoopback: false };
@@ -289,7 +300,7 @@ export function getDomainVerificationChallenge(targetUrl: string): {
   wellKnownPath: string;
 } {
   const host = new URL(targetUrl).hostname.toLowerCase();
-  const digest = crypto.createHmac('sha256', VERIFICATION_SECRET).update(host).digest('hex').slice(0, 20);
+  const digest = crypto.createHmac('sha256', VERIFICATION_SECRET).update(host).digest('hex').slice(0, 32);
   const token = `checkmyapk-verify=${digest}`;
   return {
     host,
@@ -313,14 +324,16 @@ export async function verifyDomainOwnership(
   }
 
   // 1. Check HTML <meta name="checkmyapk-verify" content="...">
-  if (html && html.includes(challenge.token)) {
+  const metaRe = new RegExp(`<meta[^>]+name=["']checkmyapk-verify["'][^>]+content=["']${challenge.token}["']`, 'i');
+  const metaRe2 = new RegExp(`<meta[^>]+content=["']${challenge.token}["'][^>]+name=["']checkmyapk-verify["']`, 'i');
+  if (html && (metaRe.test(html) || metaRe2.test(html))) {
     verifiedDomainsCache.set(challenge.host, now + 6 * 60 * 60 * 1000);
     return { verified: true, method: 'meta', token: challenge.token };
   }
 
   // 2. Check DNS TXT record & /.well-known/checkmyapk-verify.txt in parallel
   const dnsPromise = Promise.race([
-    dns.resolveTxt(challenge.host).then((rows) => rows.flat().some((entry) => entry.includes(challenge.token))),
+    dns.resolveTxt(challenge.host).then((rows) => rows.some((row) => row.join('').trim() === challenge.token)),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1500))
   ]).catch(() => false);
 
@@ -332,7 +345,7 @@ export async function verifyDomainOwnership(
       maxContentLength: 8192,
       validateStatus: () => true
     })
-    .then((r) => r.status === 200 && typeof r.data === 'string' && r.data.includes(challenge.token))
+    .then((r) => r.status === 200 && typeof r.data === 'string' && r.data.split(/\r?\n/).some((l: string) => l.trim() === challenge.token))
     .catch(() => false);
 
   const [dnsMatch, wkMatch] = await Promise.all([dnsPromise, wellKnownPromise]);

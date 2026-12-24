@@ -1,6 +1,31 @@
 import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 
+export function redactSecrets(input: unknown): string {
+  let text = typeof input === 'string' ? input : JSON.stringify(input ?? '');
+  const patterns: Array<[RegExp, string]> = [
+    [/AIza[0-9A-Za-z\-_]{20,}/g, 'AIza…[redacted]'],
+    [/sk-(?:proj-|ant-api)?[A-Za-z0-9_\-]{16,}/g, 'sk-…[redacted]'],
+    [/sk_live_[0-9A-Za-z]{12,}/g, 'sk_live_…[redacted]'],
+    [/ghp_[0-9A-Za-z]{20,}/g, 'ghp_…[redacted]'],
+    [/AKIA[0-9A-Z]{16}/g, 'AKIA…[redacted]'],
+    [/(mongodb(?:\+srv)?:\/\/)[^@\s"']+@/g, '$1[redacted]@'],
+    [/(Bearer\s+)[A-Za-z0-9._\-]{12,}/gi, '$1[redacted]'],
+    [/((?:api[_-]?key|secret|password|token)\s*[:=]\s*)[^\s"',}]{6,}/gi, '$1[redacted]'],
+    [/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?-----END [^-]*PRIVATE KEY-----/g, '[private key redacted]'],
+  ];
+  for (const [re, rep] of patterns) text = text.replace(re, rep);
+  return text;
+}
+function redactFindings(findings: any[]): any[] {
+  return (findings || []).map((f) => ({
+    ...f,
+    proof: f?.proof ? redactSecrets(String(f.proof)).slice(0, 300) : f?.proof,
+    description: f?.description ? redactSecrets(String(f.description)).slice(0, 500) : f?.description,
+  }));
+}
+
+
 const aiResponseCache = new Map<string, string>();
 let cooldownKey = '';
 let geminiCooldownUntil = 0;
@@ -578,7 +603,7 @@ export async function generateAiSecuritySummary(
     const highCount = findings.filter(f => f.severity === 'HIGH').length;
     const mediumCount = findings.filter(f => f.severity === 'MEDIUM').length;
     const passedCount = findings.filter(f => f.severity === 'PASS').length;
-    const prioritizedFindings = [...findings.filter(f => f.severity !== 'PASS'), ...findings.filter(f => f.severity === 'PASS')].slice(0, 12);
+    const prioritizedFindings = redactFindings([...findings.filter(f => f.severity !== 'PASS'), ...findings.filter(f => f.severity === 'PASS')].slice(0, 12));
     const attackChains = detectCompoundAttackChains(findings, false);
 
     const prompt = `You are a Principal Cybersecurity Architect & Penetration Tester conducting a rigorous vulnerability audit on an application.
@@ -639,7 +664,7 @@ export async function generateVulnerabilityDeepFix(
     return buildDeterministicDeepFix(finding, techStack, targetUrl);
   }
 
-  const cacheKey = getCacheKey('fix', { type: finding.type, proof: finding.proof || '', techStack, targetUrl });
+  const cacheKey = getCacheKey('fix', { type: finding.type, proof: redactSecrets(String(finding.proof || '')), techStack, targetUrl });
   try {
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `You are an elite Cybersecurity Engineer and DevSecOps mentor helping a developer fix a security vulnerability.
@@ -647,8 +672,8 @@ Target URL: ${targetUrl}
 Detected Tech Stack: ${techStack}
 Vulnerability Title: ${finding.type}
 Severity: ${finding.severity}
-Finding Proof / Trigger: ${finding.proof || 'N/A'}
-Description: ${finding.description || 'N/A'}
+Finding Proof / Trigger: ${redactSecrets(String(finding.proof || 'N/A')).slice(0, 300)}
+Description: ${redactSecrets(String(finding.description || 'N/A')).slice(0, 500)}
 
 IMPORTANT: Respond strictly in clear, professional English (no Hinglish or non-English words). Format explanations cleanly point-wise.
 Your response MUST be strict valid JSON matching this schema:
@@ -724,7 +749,7 @@ export async function generateAiMobileAssessment(
     const criticalCount = findings.filter(f => f.severity === 'CRITICAL').length;
     const highCount = findings.filter(f => f.severity === 'HIGH').length;
     const mediumCount = findings.filter(f => f.severity === 'MEDIUM').length;
-    const prioritizedFindings = [...findings.filter(f => f.severity !== 'PASS'), ...findings.filter(f => f.severity === 'PASS')].slice(0, 10);
+    const prioritizedFindings = redactFindings([...findings.filter(f => f.severity !== 'PASS'), ...findings.filter(f => f.severity === 'PASS')].slice(0, 10));
     const attackChains = detectCompoundAttackChains(findings, true);
 
     const prompt = `You are a Senior Mobile Penetration Tester & Reverse Engineer conducting an OWASP MASVS v2 security audit on an Android APK.

@@ -84,16 +84,10 @@ function compactDisplayUrl(rawUrl: string, maxLen = 110): string {
   return `${rawUrl.slice(0, maxLen - 3)}...`;
 }
 
-export async function probeGeminiKeyLive(apiKey: string): Promise<boolean> {
-  try {
-    const resp = await axios.get(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
-      timeout: 2200,
-      validateStatus: () => true
-    });
-    return resp.status === 200;
-  } catch {
-    return false;
-  }
+export async function probeGeminiKeyLive(_apiKey: string): Promise<boolean> {
+  // Never use a discovered key live: using someone else's credential is unsafe
+  // and can bill their account. Pattern + context classification only.
+  return false;
 }
 
 export async function scanForLeakedKeys(scriptUrls: string[]): Promise<KeyScanResult> {
@@ -215,8 +209,8 @@ export async function scanForLeakedKeys(scriptUrls: string[]): Promise<KeyScanRe
         type: 'Live Unrestricted Gemini AI Key Exposed in Client Bundle',
         severity: 'CRITICAL',
         fileUrl: liveGeminiHits[0].url,
-        proof: `Verified HTTP 200 on generativelanguage.googleapis.com/v1beta/models for ${liveGeminiHits.map(k => k.masked).join(', ')} (${compactDisplayUrl(liveGeminiHits[0].url)})`,
-        description: 'Live verification confirmed this client-exposed AIza key has active unrestricted access to Gemini / Generative Language APIs, enabling quota hijacking and unexpected billing.',
+        proof: `Gemini-context key pattern for ${liveGeminiHits.map(k => k.masked).join(', ')} (${compactDisplayUrl(liveGeminiHits[0].url)}); not tested live`,
+        description: 'This client-exposed AIza key appears in a Gemini context; it was NOT tested live. Treat it as exposed and restrict or rotate it.',
         remediation: 'Revoke/rotate this API key immediately in Google Cloud Console, move Gemini calls to your backend server, and apply API + HTTP Referrer restrictions.',
         owaspRef: 'OWASP-A02'
       });
