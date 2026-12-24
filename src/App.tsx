@@ -47,6 +47,22 @@ import { HomepageSections } from './components/HomepageSections';
 import { openPaddleCheckout } from './lib/paddleCheckout';
 import type { BrandPageId } from './components/OrganizationPages';
 
+// Accept what users actually type: example.com, www.example.com, EXAMPLE.COM/,
+// http:// or https:// (any case), with or without a trailing slash.
+export function normalizeWebsiteUrl(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\s+/g, '');
+  if (!trimmed) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (!parsed.hostname.includes('.')) return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 const BlogPage = lazy(() =>
   import('./components/BlogPage').then((m) => ({ default: m.BlogPage }))
 );
@@ -1058,7 +1074,7 @@ export default function App() {
       navigateSection('pricing');
       return;
     }
-    const clean = url.trim();
+    const clean = normalizeWebsiteUrl(url);
     if (!clean) {
       setError('Enter your website URL above first to generate a domain ownership token.');
       return;
@@ -1274,8 +1290,12 @@ export default function App() {
 
   // 🌐 Scan Web Target (supports free rate-limited guest scan without login!)
   const handleScanWeb = async (targetToScan?: string, authUserOverride?: UserAccount | null) => {
-    const finalUrl = (targetToScan || url).trim();
-    if (!finalUrl) return;
+    const finalUrl = normalizeWebsiteUrl(targetToScan || url);
+    if (!finalUrl) {
+      setError('Please enter a valid website, e.g. example.com or https://example.com');
+      urlInputRef.current?.focus();
+      return;
+    }
 
     const activeUser = authUserOverride ?? currentUser;
     const effectivePolicy = activeUser ? getPlanPolicy(activeUser.plan) : getPlanPolicy('free');
@@ -2326,15 +2346,18 @@ export default function App() {
                                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                                 <input
                                   ref={urlInputRef}
-                                  type="url"
+                                  type="text"
 
                                   inputMode="url"
 
                                   autoComplete="url"
+                                  autoCapitalize="none"
+                                  autoCorrect="off"
+                                  spellCheck={false}
 
                                   aria-label="Website URL to scan"
 
-                                  placeholder="https://example.com"
+                                  placeholder="example.com or https://example.com"
                                   value={url}
                                   onChange={(e) => setUrl(e.target.value)}
                                   className="w-full min-w-0 bg-transparent text-base sm:text-[13px] font-medium text-white placeholder-slate-500 focus:outline-none"
