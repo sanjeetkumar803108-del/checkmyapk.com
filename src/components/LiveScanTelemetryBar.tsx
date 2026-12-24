@@ -116,8 +116,9 @@ export const LiveScanTelemetryBar: React.FC = () => {
   const webPct = total > 0 ? Math.round((webCount / total) * 100) : 0;
   const loaded = stats !== null;
 
-  // Small totals hurt trust more than they help; show counts only once meaningful.
-  const showCounts = loaded && total >= 100;
+  // Show the real live count as soon as the server reports one; the trust
+  // wording below is only a placeholder before load / when total is zero.
+  const showCounts = loaded && total > 0;
 
   return (
     <section aria-label="Live Scan Telemetry" className="space-y-3">
@@ -137,10 +138,10 @@ export const LiveScanTelemetryBar: React.FC = () => {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
               </span>
               <span className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-emerald-400 font-semibold">
-                Live Audit Counter
+                {showCounts ? 'Live Audit Counter' : 'Private by Design'}
               </span>
               <span className="hidden sm:inline font-mono text-[10px] text-slate-500">
-                · Real verified scans recorded by server
+                {showCounts ? '· Real verified scans recorded by server' : '· Your files are never saved'}
               </span>
             </div>
 
@@ -170,7 +171,7 @@ export const LiveScanTelemetryBar: React.FC = () => {
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center shrink-0">
                     <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                   </div>
-                  <span className="text-xs font-medium text-slate-400">Total Audits Run</span>
+                  <span className="text-xs font-medium text-slate-400">{showCounts ? 'Total Audits Run' : 'File Handling'}</span>
                 </div>
                 {recentPulse && (
                   <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 animate-pulse">
@@ -184,7 +185,7 @@ export const LiveScanTelemetryBar: React.FC = () => {
                   {showCounts ? total.toLocaleString() : 'RAM-Only'}
                 </div>
                 <p className="font-mono text-[10px] sm:text-[10.5px] text-slate-500">
-                  APK + Web audits
+                  {showCounts ? 'APK + Web audits' : 'Files stay in memory only'}
                 </p>
               </div>
             </div>
@@ -196,7 +197,7 @@ export const LiveScanTelemetryBar: React.FC = () => {
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
                     <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                   </div>
-                  <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">APKs</span>
+                  <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">{showCounts ? 'APKs' : 'Retention'}</span>
                 </div>
                 {recentPulse === 'apk' ? (
                   <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 animate-pulse">
@@ -211,14 +212,18 @@ export const LiveScanTelemetryBar: React.FC = () => {
 
               <div className="space-y-1.5 sm:space-y-2">
                 <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
-                  {showCounts ? apkCount.toLocaleString() : 'Zero retention'}
+                  {showCounts ? apkCount.toLocaleString() : 'Zero'}
                 </div>
-                <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-                    style={{ width: `${apkPct}%` }}
-                  />
-                </div>
+                {showCounts ? (
+                  <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                      style={{ width: `${apkPct}%` }}
+                    />
+                  </div>
+                ) : (
+                  <p className="font-mono text-[10px] sm:text-[10.5px] text-slate-500">Nothing saved on disk</p>
+                )}
               </div>
             </div>
 
@@ -229,7 +234,7 @@ export const LiveScanTelemetryBar: React.FC = () => {
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center shrink-0">
                     <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400" />
                   </div>
-                  <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">Web URLs</span>
+                  <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">{showCounts ? 'Web URLs' : 'Reports'}</span>
                 </div>
                 {recentPulse === 'web' ? (
                   <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-400 animate-pulse">
@@ -244,14 +249,18 @@ export const LiveScanTelemetryBar: React.FC = () => {
 
               <div className="space-y-1.5 sm:space-y-2">
                 <div className="font-display tabular-nums text-2xl sm:text-[34px] font-semibold tracking-[-0.035em] text-white leading-none">
-                  {showCounts ? webCount.toLocaleString() : 'PDF &amp; JSON'}
+                  {showCounts ? webCount.toLocaleString() : 'PDF & JSON'}
                 </div>
-                <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-cyan-400 transition-all duration-500"
-                    style={{ width: `${webPct}%` }}
-                  />
-                </div>
+                {showCounts ? (
+                  <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-cyan-400 transition-all duration-500"
+                      style={{ width: `${webPct}%` }}
+                    />
+                  </div>
+                ) : (
+                  <p className="font-mono text-[10px] sm:text-[10.5px] text-slate-500">Export every audit</p>
+                )}
               </div>
             </div>
           </div>
