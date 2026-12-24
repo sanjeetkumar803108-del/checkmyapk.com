@@ -66,11 +66,18 @@ import {
   upsertGoogleAccount,
   signSessionToken,
   verifySessionToken,
+  verifySessionTokenFull,
+  getSessionVersion,
+  createEmailVerifyToken,
+  createEmailVerifyTokenByEmail,
+  verifyEmailToken,
+  createPasswordResetToken,
+  resetPasswordWithToken,
   parseCookieHeader,
   saveContactMessage,
   type AccountPlan
 } from './server/auth/accountStore.ts';
-import { dispatchContactEmail } from './server/mail/contactMailer.ts';
+import { dispatchContactEmail, sendAccountEmail } from './server/mail/contactMailer.ts';
 import {
   BillingConfigError,
   createDodoCheckoutSession,
@@ -101,7 +108,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
 const PORT = process.env.PORT || 5000;
 const IS_PROD = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 const MAX_APK_SIZE_MB = Number(process.env.MAX_APK_UPLOAD_MB || 150);
@@ -192,12 +199,13 @@ app.get('/.well-known/security.txt', (_req, res) => {
 
 app.get('/robots.txt', (_req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.send('User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://checkmyapk.com/sitemap.xml\n');
+  res.send('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account\n\nSitemap: https://checkmyapk.com/sitemap.xml\n');
 });
 
 app.get('/sitemap.xml', (_req, res) => {
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-  const today = new Date().toISOString().slice(0, 10);
+  // Honest freshness: bump this date only when static page content changes.
+  const today = '2026-12-24';
   const blogEntries = BLOG_POSTS.map(
     (post) => `  <url>
     <loc>https://checkmyapk.com/blog/${post.slug}</loc>
@@ -256,6 +264,31 @@ ${blogEntries}
 });
 
 // Dodo Payments webhook MUST read the raw JSON payload before express.json() parses it.
+function extractPlanExpiry(data: any): string | null {
+  const candidates = [
+    data?.current_billing_period?.ends_at, data?.next_billed_at,
+    data?.current_period_end, data?.next_billing_date, data?.expires_at,
+    data?.subscription?.next_billing_date, data?.subscription?.expires_at,
+  ];
+  for (const c of candidates) {
+    if (typeof c === 'string' && Number.isFinite(Date.parse(c))) return new Date(c).toISOString();
+  }
+  return null;
+}
+function appBaseUrl(req: express.Request): string {
+  const configured = (process.env.PUBLIC_APP_URL || '').trim().replace(/\/$/, '');
+  if (configured) return configured;
+  const host = req.get('host');
+  return host ? `${req.protocol}://${host}` : 'https://checkmyapk.com';
+}
+async function mailVerifyLink(req: express.Request, userId: string) {
+  const made = createEmailVerifyToken(userId);
+  if (!made) return;
+  const link = `${appBaseUrl(req)}/api/auth/verify-email?token=${encodeURIComponent(made.token)}`;
+  await sendAccountEmail(made.email, 'Verify your CheckMyAPK email',
+    `Welcome to CheckMyAPK.\n\nVerify your email (link valid 24 hours):\n${link}\n\nIf you did not create this account, ignore this email.`);
+}
+
 app.post('/api/webhooks/dodo', express.raw({ type: 'application/json' }), (req, res) => {
   try {
     const rawBody = Buffer.isBuffer(req.body)
@@ -307,10 +340,12 @@ app.post('/api/webhooks/dodo', express.raw({ type: 'application/json' }), (req, 
           event.type === 'subscription.unpaused' ||
           (event.type === 'subscription.updated' && subData?.status === 'active')
         ) {
-          updateAccountBilling(updatedUserId, {
-            plan: resolvedPlan || 'pro',
+          if (!resolvedPlan) { /* unknown product: never guess a paid plan */ }
+          else updateAccountBilling(updatedUserId, {
+            plan: resolvedPlan,
             billingCycle: resolvedCycle,
             billingStatus: 'active',
+            planExpiresAt: extractPlanExpiry(subData),
             dodoCustomerId: customerId,
             dodoSubscriptionId: subId || null,
           });
@@ -336,6 +371,7 @@ app.post('/api/webhooks/dodo', express.raw({ type: 'application/json' }), (req, 
           };
           updateAccountBilling(updatedUserId, {
             plan: 'free',
+            planExpiresAt: null,
             billingStatus: statusMap[event.type] || 'cancelled',
             dodoCustomerId: customerId,
             dodoSubscriptionId: subId || null,
@@ -418,13 +454,16 @@ app.post('/api/webhooks/paddle', express.raw({ type: 'application/json' }), (req
         paddleSubscriptionId: subscriptionId,
       };
       const status = typeof data?.status === 'string' ? data.status : '';
-      const grantActive = () =>
+      const grantActive = () => {
+        if (!resolvedPlan) return; // unknown price: never guess a paid plan
         updateAccountBilling(updatedUserId, {
-          ...(resolvedPlan ? { plan: resolvedPlan } : {}),
+          plan: resolvedPlan,
           billingCycle: resolvedCycle,
           billingStatus: 'active',
+          planExpiresAt: extractPlanExpiry(data),
           ...ids,
         });
+      };
 
       if (event.event_type === 'transaction.completed') {
         // Payment collected; grant the purchased plan.
@@ -444,17 +483,17 @@ app.post('/api/webhooks/paddle', express.raw({ type: 'application/json' }), (req
         } else if (status === 'past_due') {
           updateAccountBilling(updatedUserId, { billingStatus: 'past_due', ...ids });
         } else if (status === 'paused') {
-          updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'paused', ...ids });
+          updateAccountBilling(updatedUserId, { plan: 'free', planExpiresAt: null, billingStatus: 'paused', ...ids });
         } else if (status === 'canceled') {
-          updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'cancelled', ...ids });
+          updateAccountBilling(updatedUserId, { plan: 'free', planExpiresAt: null, billingStatus: 'cancelled', ...ids });
         }
       } else if (event.event_type === 'subscription.past_due') {
         // Keep access while Paddle retries payment; just flag the account.
         updateAccountBilling(updatedUserId, { billingStatus: 'past_due', ...ids });
       } else if (event.event_type === 'subscription.paused') {
-        updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'paused', ...ids });
+        updateAccountBilling(updatedUserId, { plan: 'free', planExpiresAt: null, billingStatus: 'paused', ...ids });
       } else if (event.event_type === 'subscription.canceled') {
-        updateAccountBilling(updatedUserId, { plan: 'free', billingStatus: 'cancelled', ...ids });
+        updateAccountBilling(updatedUserId, { plan: 'free', planExpiresAt: null, billingStatus: 'cancelled', ...ids });
       }
     } else {
       console.warn(`[Paddle Webhook] No account matched for ${event.event_type} (${event.event_id}).`);
@@ -492,7 +531,7 @@ function checkAuthRateLimit(ip: string): { allowed: boolean; retryAfterSec: numb
 }
 
 function setSessionCookie(res: express.Response, userId: string) {
-  const token = signSessionToken(userId);
+  const token = signSessionToken(userId, getSessionVersion(userId) ?? 0);
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'HttpOnly',
@@ -531,13 +570,16 @@ function getAuthenticatedUserId(req: express.Request): string | null {
       }
       return null;
     }
-    const sessionUid = verifySessionToken(bearer);
-    if (sessionUid) return sessionUid;
+    const full = verifySessionTokenFull(bearer);
+    if (full && getSessionVersion(full.uid) === full.sv) return full.uid;
+    return null;
   }
 
   // 2. Cookie session (Web browser interactive UI)
   const rawToken = parseCookieHeader(req.headers.cookie, SESSION_COOKIE_NAME);
-  return verifySessionToken(rawToken);
+  const full = verifySessionTokenFull(rawToken);
+  if (!full || getSessionVersion(full.uid) !== full.sv) return null;
+  return full.uid;
 }
 
 // Configure Multer for in-memory APK uploads up to MAX_APK_SIZE_MB (default 75MB)
@@ -547,6 +589,8 @@ const upload = multer({
 });
 
 function getClientIp(req: express.Request): string {
+  // Only trust forwarded headers behind a known proxy (set TRUST_PROXY=1 on Render/Cloudflare).
+  if (process.env.TRUST_PROXY !== '1') return req.ip || req.socket?.remoteAddress || 'unknown';
   const cfIp = req.headers['cf-connecting-ip'];
   if (typeof cfIp === 'string' && cfIp.trim()) {
     return cfIp.trim();
@@ -654,7 +698,7 @@ app.get('/api/auth/me', (req, res) => {
   return res.json({ user });
 });
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const ipLimit = checkAuthRateLimit(getClientIp(req));
   if (!ipLimit.allowed) {
     res.setHeader('Retry-After', String(ipLimit.retryAfterSec));
@@ -666,7 +710,8 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(result.status || 400).json({ error: result.error || 'Registration failed.' });
   }
   setSessionCookie(res, result.account.id);
-  return res.status(201).json({ user: result.account });
+  void mailVerifyLink(req, result.account.id);
+  return res.status(201).json({ user: result.account, emailVerificationSent: true });
 });
 
 app.post('/api/auth/login', (req, res) => {
@@ -720,6 +765,50 @@ app.post('/api/auth/firebase-google', async (req, res) => {
 app.post('/api/auth/logout', (_req, res) => {
   clearSessionCookie(res);
   return res.json({ ok: true });
+});
+
+app.get('/api/auth/verify-email', (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : '';
+  const ok = token ? verifyEmailToken(token) : false;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(ok ? 200 : 400).send(
+    `<!doctype html><title>Email verification — CheckMyAPK</title><body style="font-family:sans-serif;padding:40px;text-align:center"><h1>${ok ? 'Email verified ✅' : 'Link invalid or expired'}</h1><p>${ok ? 'Your CheckMyAPK email is verified. You can close this page.' : 'Please sign in and request a new verification email.'}</p><p><a href="/">Go to CheckMyAPK</a></p></body>`);
+});
+
+app.post('/api/auth/resend-verification', async (req, res) => {
+  const ipLimit = checkAuthRateLimit(getClientIp(req));
+  if (!ipLimit.allowed) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+  const uid = getAuthenticatedUserId(req);
+  const email = String(req.body?.email || '').trim();
+  const made = uid ? createEmailVerifyToken(uid) : (email ? createEmailVerifyTokenByEmail(email) : null);
+  if (made) {
+    const link = `${appBaseUrl(req)}/api/auth/verify-email?token=${encodeURIComponent(made.token)}`;
+    await sendAccountEmail(made.email, 'Verify your CheckMyAPK email',
+      `Verify your email (link valid 24 hours):\n${link}\n\nIf you did not request this, ignore this email.`);
+  }
+  return res.json({ ok: true, message: 'If the account needs verification, an email is on its way.' });
+});
+
+app.post('/api/auth/forgot-password', async (req, res) => {
+  const ipLimit = checkAuthRateLimit(getClientIp(req));
+  if (!ipLimit.allowed) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+  const made = createPasswordResetToken(String(req.body?.email || ''));
+  if (made) {
+    const link = `${appBaseUrl(req)}/?resetToken=${encodeURIComponent(made.token)}`;
+    await sendAccountEmail(made.email, 'Reset your CheckMyAPK password',
+      `Reset your password (link valid 1 hour):\n${link}\n\nIf you did not request this, ignore this email. Your password will not change.`);
+  }
+  // Same answer whether or not the email exists (no account enumeration).
+  return res.json({ ok: true, message: 'If an account exists for that email, a reset link is on its way.' });
+});
+
+app.post('/api/auth/reset-password', (req, res) => {
+  const ipLimit = checkAuthRateLimit(getClientIp(req));
+  if (!ipLimit.allowed) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+  const result = resetPasswordWithToken(String(req.body?.token || ''), String(req.body?.password || ''));
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  clearSessionCookie(res);
+  return res.json({ ok: true, message: 'Password changed. Please sign in again.' });
 });
 
 app.post('/api/auth/history', (req, res) => {
@@ -835,7 +924,7 @@ app.post('/api/auth/token/rotate', (req, res) => {
   return res.json({ user });
 });
 
-// ✉️ Contact Us / Support Message Endpoint (Saves locally + Auto-Emails checkmyapk.com@gmail.com)
+// ✉️ Contact Us / Support Message Endpoint (Saves locally + Auto-emails support inbox)
 app.post('/api/contact', async (req, res) => {
   const rateCheck = checkClientRateLimit(getClientIp(req), 'web');
   if (!rateCheck.allowed) {
@@ -1711,6 +1800,24 @@ async function runApkAuditPipeline(
   };
 }
 
+// Auth + plan size check BEFORE the file body is buffered in RAM.
+function apkUploadGate(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const uid = getAuthenticatedUserId(req);
+  const isGuest = !uid || !getAccountById(uid);
+  // Guest gets the free plan (25 MB, 1 app/month by IP quota) without login.
+  const policy = getPlanPolicy(isGuest ? 'free' : getAccountPlanById(uid));
+  const limit = Math.min(policy.maxApkMb, MAX_APK_SIZE_MB) * 1024 * 1024;
+  const len = Number(req.headers['content-length'] || 0);
+  if (len > limit + 1024 * 1024) {
+    return res.status(413).json({ error: `APK exceeds your ${policy.name} ${policy.maxApkMb} MB limit.` });
+  }
+  multer({ storage: multer.memoryStorage(), limits: { fileSize: limit, files: 1, fields: 5, fieldSize: 64 * 1024 } })
+    .single('apk')(req, res, (err: any) => {
+      if (err) return res.status(413).json({ error: `APK exceeds your ${policy.name} ${policy.maxApkMb} MB limit.` });
+      next();
+    });
+}
+
 function authorizeApkRequest(
   req: express.Request,
   res: express.Response
@@ -1724,13 +1831,7 @@ function authorizeApkRequest(
   }
 
   const uid = getAuthenticatedUserId(req);
-  if (!uid || !getAccountById(uid)) {
-    res.status(401).json({
-      error: 'Please sign in to run an Android APK security audit.',
-      code: 'AUTH_REQUIRED',
-    });
-    return null;
-  }
+  const isGuest = !uid || !getAccountById(uid);
 
   const checked = validateApkUpload(req);
   if (checked.error || !checked.buffer) {
@@ -1738,7 +1839,7 @@ function authorizeApkRequest(
     return null;
   }
 
-  const plan = getAccountPlanById(uid);
+  const plan = isGuest ? 'free' : getAccountPlanById(uid);
   const policy = getPlanPolicy(plan);
   const maxBytes = policy.maxApkMb * 1024 * 1024;
   if (checked.buffer.length > maxBytes) {
@@ -1757,7 +1858,7 @@ function authorizeApkRequest(
 
   const packageName = peekApkPackageName(checked.buffer, checked.fileName!);
   const quota = consumeScanTargetQuota({
-    userId: uid,
+    userId: isGuest ? null : uid,
     clientIp,
     mode: 'apk',
     rawTarget: packageName,
@@ -1776,7 +1877,7 @@ function authorizeApkRequest(
 }
 
 // 📱 MOBILE APK DEEP SECURITY AUDIT ENDPOINT (Sync Direct Response)
-app.post('/api/scan-apk', upload.single('apk'), async (req, res) => {
+app.post('/api/scan-apk', apkUploadGate, async (req, res) => {
   const authApk = authorizeApkRequest(req, res);
   if (!authApk) return;
   try {
@@ -1790,7 +1891,7 @@ app.post('/api/scan-apk', upload.single('apk'), async (req, res) => {
 });
 
 // ⚙️ ASYNC WORKER QUEUE ENDPOINT (Concurrency-Capped Non-blocking APK Deep Audit + SSE Stream)
-app.post('/api/jobs/scan-apk', upload.single('apk'), (req, res) => {
+app.post('/api/jobs/scan-apk', apkUploadGate, (req, res) => {
   const authApk = authorizeApkRequest(req, res);
   if (!authApk) return;
 
@@ -1896,13 +1997,13 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distHtmlPath = path.join(__dirname, 'dist', 'index.html');
-    app.use(express.static(path.join(__dirname, 'dist')));
+    app.use(express.static(path.join(__dirname, 'dist'), { index: false }));
     app.get('*', (req, res) => {
       try {
         const cleanPath = req.path.replace(/\/+$/, '');
         const esc = (s: string) =>
           s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const applySeoMeta = (pageTitle: string, pageDesc: string, canonicalUrl: string) => {
+        const applySeoMeta = (pageTitle: string, pageDesc: string, canonicalUrl: string, bodyHtml = '') => {
           let html = fs.readFileSync(distHtmlPath, 'utf8');
           html = html
             .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(pageTitle)}</title>`)
@@ -1912,12 +2013,52 @@ async function startServer() {
             .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/i, `$1${esc(pageDesc)}$2`)
             .replace(/(<meta\s+property="og:url"\s+content=")[^"]*(")/i, `$1${esc(canonicalUrl)}$2`)
             .replace(/(<meta\s+name="twitter:title"\s+content=")[^"]*(")/i, `$1${esc(pageTitle)}$2`)
-            .replace(/(<meta\s+name="twitter:description"\s+content=")[^"]*(")/i, `$1${esc(pageDesc)}$2`);
+            .replace(/(<meta\s+name="twitter:description"\s+content=")[^"]*(")/i, `$1${esc(pageDesc)}$2`)
+
+            .replace(/og-image\.svg/g, 'og-image.png');
+
+          if (bodyHtml) {
+
+            // Prerendered content for crawlers/AI search; React replaces it on load.
+
+            html = html.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>`);
+
+          }
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           return res.send(html);
         };
 
-        const STATIC_SEO_ROUTES: Record<string, { title: string; desc: string }> = {
+        const STATIC_SEO_ROUTES: Record<string, { title: string; desc: string; body?: string }> = {
+
+          '/pricing': {
+
+            title: 'Pricing — Android APK & Website Security Scanner | CheckMyAPK',
+
+            desc: 'Start free with 1 app or website scan per month. Pro Security $15/month and Team & Agency $79/month with unlimited re-scans, copy-paste fix patches and CI/CD API tokens.',
+
+            body: '<main><h1>Simple pricing. Zero guesswork.</h1><p>Start free with 1 monthly app slot, upgrade to Pro Security for unlimited re-scans and AI Fix Doctor, or scale with Team &amp; Agency for CI/CD API tokens and 150 MB builds.</p><h2>Starter — $0</h2><p>1 unique app or website per month, 25 MB APK limit, OWASP MASVS and website checks, PDF and JSON reports.</p><h2>Pro Security — $15/month, $12/month billed annually</h2><p>15 unique apps or websites per month, unlimited re-scans, 75 MB APK limit, copy-paste fix patches.</p><h2>Team &amp; Agency — $79/month, $49/month billed annually</h2><p>60 unique apps or websites per month, unlimited re-scans, 150 MB APK limit, CI/CD API tokens.</p><p><a href="/">Run a free security scan</a></p></main>',
+
+          },
+
+          '/terms': {
+
+            title: 'Terms of Service — CheckMyAPK',
+
+            desc: 'Authorized security assessment rules, acceptable use and disclaimers for CheckMyAPK Android APK and website security scanning.',
+
+            body: '<main><h1>Terms of Service — CheckMyAPK.com</h1><p>Authorized security testing only: scan only Android APKs, domains and API endpoints you own or have explicit written authorization to test. Starter accounts allow 1 unique app/site per month; Pro Security 15; Team &amp; Agency 60, with unlimited fair-use re-scans on paid plans.</p></main>',
+
+          },
+
+          '/refund-policy': {
+
+            title: 'Refund & Cancellation Policy — CheckMyAPK',
+
+            desc: 'Cancel anytime. 7-day first-purchase refund window and duplicate-billing protection for CheckMyAPK subscriptions.',
+
+            body: '<main><h1>Refund &amp; Cancellation Policy — CheckMyAPK.com</h1><p>Cancel anytime before the next renewal; paid features stay active until the end of the billing cycle. First-time paid subscriptions can request a full refund within 7 calendar days for an unresolved platform malfunction.</p></main>',
+
+          },
           '/about': {
             title: 'About HelpYou AI | CheckMyAPK',
             desc: 'HelpYou AI is an independent developer brand based in India building simple, useful, and safe AI-powered mobile apps and tools. CheckMyAPK is a product of HelpYou AI.',
@@ -1938,22 +2079,87 @@ async function startServer() {
 
         if (STATIC_SEO_ROUTES[cleanPath]) {
           const meta = STATIC_SEO_ROUTES[cleanPath];
-          return applySeoMeta(meta.title, meta.desc, `https://checkmyapk.com${cleanPath}`);
+
+          const body = meta.body || `<main><h1>${esc(meta.title)}</h1><p>${esc(meta.desc)}</p><p><a href="/">CheckMyAPK — Android APK &amp; Website Security Scanner</a></p></main>`;
+
+          return applySeoMeta(meta.title, meta.desc, `https://checkmyapk.com${cleanPath}`, body);
+        }
+
+        if (cleanPath === '' || cleanPath === '/') {
+
+          const homeBody = '<main><h1>Scan APKs &amp; Websites for leaked secrets.</h1>'
+            + '<p>CheckMyAPK is a free Android APK security scanner and website vulnerability scanner. Catch exposed API keys, risky Android manifest flags, weak TLS/CORS settings and missing security headers in seconds. Uploaded APKs stay in RAM only and are purged right after scanning.</p>'
+            + '<h2>What it checks</h2><ul><li>Hardcoded API keys and secrets in classes.dex</li><li>debuggable, allowBackup and cleartext HTTP flags</li><li>Unprotected exported activities, services and deep links</li><li>Leaked keys in website JS bundles</li><li>Exposed .env, .git, source maps and OpenAPI specs</li><li>Missing CSP, HSTS, CORS and HttpOnly cookie flags</li></ul>'
+            + '<h2>Frequently asked questions</h2>'
+            + '<h3>Are uploaded .apk files saved on your servers?</h3><p>No. Uploaded APK binaries stay strictly inside volatile server memory buffers during the audit and are discarded immediately once your JSON/PDF report is generated.</p>'
+            + '<h3>Can I export results for Play Store or GitHub PR reviews?</h3><p>Yes. Every completed audit includes Print-to-PDF formatting, structured JSON telemetry, downloadable Markdown, and a Copy PR Summary button.</p>'
+            + '<p><a href="/pricing">Pricing</a> · <a href="/blog">Security blog</a></p></main>';
+
+          return applySeoMeta(
+            'CheckMyAPK — Android APK Security Scanner & Website Vulnerability Scanner',
+            'Zero-install OWASP MASVS Android APK security scanner, secret scanner, and live website & API vulnerability scanner. Detect leaked API keys, TLS/CORS misconfigurations, and debug backdoors in seconds.',
+            'https://checkmyapk.com/',
+            homeBody
+          );
+
         }
 
         if (cleanPath === '/blog' || cleanPath.startsWith('/blog/')) {
+
           const slug = cleanPath.startsWith('/blog/') ? cleanPath.slice('/blog/'.length) : null;
-          const post = getBlogPostBySlug(slug);
-          const pageTitle = post
-            ? post.metaTitle
-            : 'Security Blog & Remediation Guides | CheckMyAPK';
-          const pageDesc = post
-            ? post.metaDescription
-            : 'Practical Android APK security, OWASP MASVS v2, HTTP headers, CORS, JWT, and cloud BaaS remediation guides with copy-paste fixes.';
-          const canonicalUrl = post
-            ? `https://checkmyapk.com/blog/${post.slug}`
-            : 'https://checkmyapk.com/blog';
-          return applySeoMeta(pageTitle, pageDesc, canonicalUrl);
+
+          const post = slug ? getBlogPostBySlug(slug) : null;
+
+          if (slug && !post) {
+
+            res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8');
+
+            return res.send('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Article not found | CheckMyAPK</title><meta name="robots" content="noindex"></head><body><main><h1>Article not found</h1><p>This security guide does not exist. <a href="/blog">Browse all guides</a> or <a href="/">run a free scan</a>.</p></main></body></html>');
+
+          }
+
+          if (post) {
+
+            const sections = post.sections.map((sec) =>
+              `<h2>${esc(sec.heading)}</h2>` +
+              sec.body.map((p) => `<p>${esc(p)}</p>`).join('') +
+              (sec.bullets?.length ? `<ul>${sec.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '')
+            ).join('');
+
+            const faqs = post.faqs.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('');
+
+            const body = `<main><article><h1>${esc(post.title)}</h1><p>${esc(post.excerpt)}</p>`
+              + `<h2>Key takeaways</h2><ul>${post.summaryPoints.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`
+              + sections
+              + `<h2>Frequently asked questions</h2>${faqs}`
+              + `<p><a href="/">Check your APK for leaked API keys on CheckMyAPK</a></p></article></main>`;
+
+            return applySeoMeta(post.metaTitle, post.metaDescription, `https://checkmyapk.com/blog/${post.slug}`, body);
+
+          }
+
+          const listBody = '<main><h1>Security Blog &amp; Remediation Guides</h1><ul>'
+            + BLOG_POSTS.map((p) => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a> — ${esc(p.excerpt)}</li>`).join('')
+            + '</ul></main>';
+
+          return applySeoMeta(
+            'Security Blog & Remediation Guides | CheckMyAPK',
+            'Practical Android APK security, OWASP MASVS v2, HTTP headers, CORS, JWT, and cloud BaaS remediation guides with copy-paste fixes.',
+            'https://checkmyapk.com/blog',
+            listBody
+          );
+
+        }
+
+        // Known SPA-only routes still get the app shell.
+        const KNOWN_SPA_ROUTES = new Set(['/privacy', '/terms-of-service', '/refund', '/cancellation-policy', '/account']);
+
+        if (!KNOWN_SPA_ROUTES.has(cleanPath)) {
+
+          res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8');
+
+          return res.send('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found | CheckMyAPK</title><meta name="robots" content="noindex"></head><body><main><h1>Page not found</h1><p>This page does not exist. <a href="/">Run a free Android APK or website security scan</a> or <a href="/blog">read the security blog</a>.</p></main></body></html>');
+
         }
       } catch {
         // Fallback to static index.html

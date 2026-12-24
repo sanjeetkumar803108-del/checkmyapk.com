@@ -33,5 +33,9 @@ npm run build
 npm start
 ```
 
-> **Hosting Note:** Because APK uploads accept up to `100 MB` (`multer.memoryStorage()`) and deep scans use an asynchronous in-memory job queue (`GET /api/jobs/:jobId`), deploy the full-stack server on a persistent Node.js host such as **Railway**, **Render**, **Fly.io**, or a Linux VPS rather than pure Vercel Serverless Functions (which enforce a `4.5 MB` payload limit and ephemeral execution).
+> **Hosting Note:** Because APK uploads accept up to `25 MB` on the Free plan and `150 MB` on Agency/Pro plans (server hard cap via `MAX_APK_UPLOAD_MB`) (`multer.memoryStorage()`) and deep scans use an asynchronous in-memory job queue (`GET /api/jobs/:jobId`), deploy the full-stack server on a persistent Node.js host such as **Railway**, **Render**, **Fly.io**, or a Linux VPS rather than pure Vercel Serverless Functions (which enforce a `4.5 MB` payload limit and ephemeral execution).
 
+
+## Payments
+
+Subscriptions are handled by **Paddle** (Pro $15/mo, Agency plan; checkout + webhook at `/api/webhooks/paddle`). Dodo Payments integration code is still present in the repo but Paddle is the live provider. Required environment variable names are listed in `.env.example` (values are set on the host, never committed).

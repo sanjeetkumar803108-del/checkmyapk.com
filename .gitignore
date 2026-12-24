@@ -12,3 +12,6 @@ Thumbs.db
 .data/
 
 
+!.env.example
+*.pem
+*.key
