@@ -294,6 +294,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'vulns' | 'pass'>('all');
   const [activeStepMessage, setActiveStepMessage] = useState('Initiating automated security probe...');
+  const [uploadProgress, setUploadProgress] = useState<{ loaded: number; total: number; percent: number } | null>(null);
+  const uploadXhrRef = useRef<XMLHttpRequest | null>(null);
   const [showLogsModal, setShowLogsModal] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [apiSnippetCopied, setApiSnippetCopied] = useState(false);
@@ -1267,7 +1269,7 @@ export default function App() {
   ) => {
     setError(null);
     setPendingScan(pending);
-    setAuthModalMode('login');
+    setAuthModalMode('register');
   };
 
   // 🌐 Scan Web Target (supports free rate-limited guest scan without login!)
@@ -1391,20 +1393,23 @@ export default function App() {
 
       const enqueueRes: { status: number; ok: boolean; json: () => Promise<any> } = await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        uploadXhrRef.current = xhr;
         xhr.open('POST', '/api/jobs/scan-apk');
         xhr.withCredentials = true;
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable) {
             const pct = Math.round((ev.loaded / ev.total) * 100);
-            setActiveStepMessage(`Uploading APK… ${pct}%`);
+            setUploadProgress({ loaded: ev.loaded, total: ev.total, percent: pct });
+            setActiveStepMessage(`Uploading APK… ${pct}% (${(ev.loaded / 1024 / 1024).toFixed(1)} / ${(ev.total / 1024 / 1024).toFixed(1)} MB)`);
           }
         };
-        xhr.onload = () => resolve({
+        xhr.onload = () => { setUploadProgress(null); uploadXhrRef.current = null; resolve({
           status: xhr.status,
           ok: xhr.status >= 200 && xhr.status < 300,
           json: async () => { try { return JSON.parse(xhr.responseText || '{}'); } catch { return {}; } },
-        });
-        xhr.onerror = () => reject(new Error('Upload failed. Check your connection and retry.'));
+        }); };
+        xhr.onerror = () => { setUploadProgress(null); uploadXhrRef.current = null; reject(new Error('Upload failed. Check your connection and retry.')); };
+        xhr.onabort = () => { setUploadProgress(null); uploadXhrRef.current = null; reject(new Error('Upload cancelled.')); };
         xhr.send(formData);
       });
 
@@ -1417,6 +1422,12 @@ export default function App() {
 
       if (!enqueueRes.ok) {
         const errJson = await enqueueRes.json().catch(() => ({}));
+        if (enqueueRes.status === 429 && errJson?.code === 'GUEST_LIMIT_REACHED') {
+          setLoading(false);
+          setError(errJson.error || 'Free guest scan limit reached today. Create a free account to continue.');
+          promptSignInForScan({ mode: 'apk', file: selectedFile });
+          return;
+        }
         throw new Error(errJson.error || `Server error queuing APK audit (${enqueueRes.status})`);
       }
 
@@ -1495,6 +1506,15 @@ export default function App() {
     }
   };
 
+  const checkApkSizeNow = (file: File): boolean => {
+    const maxMb = getPlanPolicy(currentUser?.plan ?? 'free').maxApkMb;
+    if (file.size > maxMb * 1024 * 1024) {
+      setError(`APK file (${(file.size / 1024 / 1024).toFixed(1)} MB) exceeds the ${maxMb} MB limit. Upgrade to Pro (75 MB) or Team & Agency (150 MB).`);
+      return false;
+    }
+    return true;
+  };
+
   const handleFileDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
@@ -1502,6 +1522,7 @@ export default function App() {
       const file = e.dataTransfer.files[0];
       const lowerName = file.name.toLowerCase();
       if (lowerName.endsWith('.apk') || lowerName.endsWith('.aab')) {
+        if (!checkApkSizeNow(file)) return;
         setApkFile(file);
         setError(null);
         // Guest can scan free; no login wall on drop.
@@ -2124,6 +2145,18 @@ export default function App() {
                           );
                         })()}
 
+                        {uploadProgress && (
+                          <div className="space-y-2">
+                            <div className="h-2 rounded bg-white/10 overflow-hidden">
+                              <div className="h-full bg-emerald-500 transition-all" style={{ width: `${uploadProgress.percent}%` }} />
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                              <span>{(uploadProgress.loaded / 1024 / 1024).toFixed(1)} / {(uploadProgress.total / 1024 / 1024).toFixed(1)} MB · {uploadProgress.percent}%</span>
+                              <button type="button" onClick={() => uploadXhrRef.current?.abort()} className="text-rose-400 hover:underline cursor-pointer">Cancel upload</button>
+                            </div>
+                          </div>
+                        )}
+
                         <LiveTerminalLogs
                           targetUrl={scanMode === 'apk' ? apkFile?.name || 'Android Package' : url}
                           isApkMode={scanMode === 'apk'}
@@ -2142,6 +2175,7 @@ export default function App() {
                               onChange={(e) => {
                                 if (e.target.files && e.target.files[0]) {
                                   const chosen = e.target.files[0];
+                                  if (!checkApkSizeNow(chosen)) { e.target.value = ''; return; }
                                   setApkFile(chosen);
                                   setError(null);
                                   if (autoStartApkOnSelect) {
@@ -2218,8 +2252,7 @@ export default function App() {
                                     </>
                                   ) : (
                                     <>
-                                      <Lock className="w-3.5 h-3.5" />
-                                      <span>Sign in to Run Audit</span>
+                                      <span>Run Free Audit</span>
                                       <ArrowRight className="w-3.5 h-3.5" />
                                     </>
                                   )}
@@ -2304,16 +2337,6 @@ export default function App() {
                                   placeholder="https://example.com"
                                   value={url}
                                   onChange={(e) => setUrl(e.target.value)}
-                                  onPaste={(e) => {
-                                    if (!currentUser) {
-                                      const pasted = e.clipboardData?.getData('text')?.trim() || '';
-                                      if (pasted) {
-                                        e.preventDefault();
-                                        setUrl(pasted);
-                                        promptSignInForScan({ mode: 'web', targetUrl: pasted });
-                                      }
-                                    }
-                                  }}
                                   className="w-full min-w-0 bg-transparent text-base sm:text-[13px] font-medium text-white placeholder-slate-500 focus:outline-none"
                                 />
                                 {url.length > 0 && (
