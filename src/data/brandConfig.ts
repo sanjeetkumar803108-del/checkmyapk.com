@@ -19,10 +19,10 @@ export const BRAND_INFO = {
   aboutSummary:
     'HelpYou AI is an independent developer brand based in India. We build AI-powered mobile apps and tools that make everyday tasks easier. CheckMyAPK is one of our products.',
   developerName: 'Sumit Kumar',
-  location: 'Rajgir, Nalanda, Bihar - 803116, India',
-  email: 'sanjeetkumar803108@gmail.com',
-  phone: '+91 8539073872',
-  address: 'Thera, Nekpur, Chabbilapur Road, Rajgir, Nalanda, Bihar - 803116, India',
+  location: 'India',
+  email: 'support@checkmyapk.com',
+  phone: '',
+  address: 'India',
   replyTime: 'We reply within 2-3 working days.',
   privacyLastUpdated: 'December 2, 2026',
 } as const;
@@ -31,7 +31,7 @@ export const OUR_APPS: AppShowcaseItem[] = [
   {
     id: 'checkmyapk',
     name: 'CheckMyAPK',
-    tagline: 'APK Decompiler & Web Security Scanner',
+    tagline: 'Android APK Security Scanner & Web Vulnerability Scanner',
     description:
       'Zero-install OWASP MASVS Android APK auditor and live website vulnerability scanner. Detects leaked API keys, TLS/CORS flaws, and insecure IPC components in seconds.',
     category: 'Developer & Security Tools',
@@ -144,7 +144,7 @@ export const PRIVACY_POLICY_SECTIONS: PrivacySectionItem[] = [
     summary: 'You are in full control of your personal information:',
     points: [
       'You can request access, correction, or complete deletion of your account and associated data at any time.',
-      'To delete your data, send an email with your registered account email to sanjeetkumar803108@gmail.com with the subject "Data Deletion Request".',
+      'To delete your data, send an email with your registered account email to support@checkmyapk.com with the subject "Data Deletion Request".',
       'Verified deletion requests are processed within 7 working days, and all stored account records are permanently erased.',
     ],
   },
@@ -157,7 +157,7 @@ export const PRIVACY_POLICY_SECTIONS: PrivacySectionItem[] = [
       'If you have any questions about this Privacy Policy, our data practices across CheckMyAPK, HelpYou AI: Study Assistant, or AI Prep for AP Exams & Notes, contact us directly:',
     points: [
       'Organization: HelpYou AI (Developer: Sumit Kumar)',
-      'Privacy & Support Email: sanjeetkumar803108@gmail.com',
+      'Privacy & Support Email: support@checkmyapk.com',
       'Response Time: We reply within 2-3 working days.',
     ],
   },
