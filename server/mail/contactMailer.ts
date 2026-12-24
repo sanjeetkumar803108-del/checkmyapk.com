@@ -8,7 +8,7 @@ export interface ContactMailResult {
   error?: string;
 }
 
-const DEFAULT_RECEIVER_EMAIL = 'sanjeetkumar803108@gmail.com';
+const DEFAULT_RECEIVER_EMAIL = process.env.CONTACT_RECEIVER_EMAIL || 'support@checkmyapk.com';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -24,6 +24,28 @@ export function getContactReceiverEmail(): string {
   return configured || DEFAULT_RECEIVER_EMAIL;
 }
 
+export async function sendAccountEmail(to: string, subject: string, text: string): Promise<boolean> {
+  const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/[\"'\s]+/g, '').trim();
+  const gmailUser = (process.env.GMAIL_SMTP_USER || getContactReceiverEmail()).trim();
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  const smtpPort = Number(process.env.SMTP_PORT || 587);
+  let transporter: any = null;
+  let fromAddress = gmailUser;
+  if (gmailPass) {
+    transporter = nodemailer.createTransport({ service: 'gmail', connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000, auth: { user: gmailUser, pass: gmailPass } });
+  } else if (smtpHost && smtpUser && smtpPass) {
+    fromAddress = (process.env.SMTP_FROM || smtpUser).trim();
+    transporter = nodemailer.createTransport({ host: smtpHost, port: smtpPort, secure: smtpPort === 465, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000, auth: { user: smtpUser, pass: smtpPass } });
+  }
+  if (!transporter) return false;
+  try {
+    await transporter.sendMail({ from: `"CheckMyAPK" <${fromAddress}>`, to, subject, text });
+    return true;
+  } catch { return false; }
+}
+
 export async function dispatchContactEmail(
   inquiry: StoredContactInquiry
 ): Promise<ContactMailResult> {
@@ -36,7 +58,7 @@ export async function dispatchContactEmail(
   const smtpPass = process.env.SMTP_PASS?.trim();
   const smtpPort = Number(process.env.SMTP_PORT || 587);
 
-  let transporter: nodemailer.Transporter | null = null;
+  let transporter: any = null;
   let mode: ContactMailResult['mode'] = 'unconfigured';
   let fromAddress = gmailUser;
 
