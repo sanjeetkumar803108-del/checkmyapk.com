@@ -32,6 +32,14 @@ export interface StoredAccount {
   paddleCustomerId?: string | null;
   paddleSubscriptionId?: string | null;
   ownerPlanOverridden?: boolean;
+  emailVerified?: boolean;
+  isAdmin?: boolean;
+  planExpiresAt?: string | null;
+  sessionVersion?: number;
+  emailVerifyTokenHash?: string | null;
+  emailVerifyExpiresAt?: string | null;
+  passwordResetTokenHash?: string | null;
+  passwordResetExpiresAt?: string | null;
   dailyScansUsed: number;
   dailyScanDate: string; // YYYY-MM-DD
   monthlyPeriodKey?: string; // YYYY-MM
@@ -55,6 +63,9 @@ export interface PublicAccount {
   paddleCustomerId?: string | null;
   paddleSubscriptionId?: string | null;
   isOwner?: boolean;
+  emailVerified?: boolean;
+  isAdmin?: boolean;
+  planExpiresAt?: string | null;
   dailyScansUsed: number;
   dailyScanLimit: number | null;
   scanQuotaPeriod: 'month' | 'day';
@@ -131,16 +142,23 @@ function readDb(): AccountDbShape {
     if (parsed && Array.isArray(parsed.users)) {
       return parsed;
     }
-  } catch {
-    // Fall back safely if file was corrupted
+  } catch (err) {
+    // Fail closed: never wipe accounts on corrupt DB.
+    try { fs.copyFileSync(DB_PATH, `${DB_PATH}.corrupt-${Date.now()}.json`); } catch {}
+    throw new Error('Account database is corrupted; refusing to overwrite it.');
   }
-  return { users: [] };
+  throw new Error('Account database has invalid shape; refusing to overwrite it.');
 }
 
 function writeDb(db: AccountDbShape) {
   ensureDataDir();
+  // Safe step toward a real DB: keep a last-good backup before every replace,
+  // write atomically, and never overwrite a corrupt file (readDb fails closed).
+  try { if (fs.existsSync(DB_PATH)) fs.copyFileSync(DB_PATH, `${DB_PATH}.bak`); } catch {}
   const tmpPath = `${DB_PATH}.${process.pid}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), { encoding: 'utf8', mode: 0o600 });
+  const fd = fs.openSync(tmpPath, 'w', 0o600);
+  try { fs.writeFileSync(fd, JSON.stringify(db, null, 2), 'utf8'); fs.fsyncSync(fd); }
+  finally { fs.closeSync(fd); }
   fs.renameSync(tmpPath, DB_PATH);
 }
 
@@ -213,14 +231,16 @@ function writeGuestDb(db: GuestQuotaDbShape) {
   fs.renameSync(tmpPath, GUEST_DB_PATH);
 }
 
-const OWNER_ACCOUNT_EMAIL = 'sanjeetkumar803108@gmail.com';
+const OWNER_ACCOUNT_EMAIL = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
 
 export function isOwnerAccountEmail(email?: string | null): boolean {
   return String(email || '').trim().toLowerCase() === OWNER_ACCOUNT_EMAIL;
 }
 
 function ensureOwnerEntitlement(user: StoredAccount): boolean {
-  if (!isOwnerAccountEmail(user.email)) return false;
+  // Owner access needs verified email + manual isAdmin flag in DB. Email alone never grants it.
+  const entitled = user.emailVerified === true && user.isAdmin === true;
+  if (!entitled) return false;
   let changed = false;
   if (!user.ownerPlanOverridden && user.plan !== 'agency') {
     user.plan = 'agency';
@@ -237,10 +257,23 @@ function ensureOwnerEntitlement(user: StoredAccount): boolean {
   return changed;
 }
 
+export function effectivePlan(user: StoredAccount): AccountPlan {
+  if (user.emailVerified === true && user.isAdmin === true) return 'agency';
+  if (!user.plan || user.plan === 'free') return 'free';
+  const dead = ['cancelled', 'expired', 'failed', 'paused', 'on_hold'];
+  if (user.billingStatus && dead.includes(user.billingStatus)) return 'free';
+  if (user.planExpiresAt) {
+    const exp = Date.parse(user.planExpiresAt);
+    if (!Number.isFinite(exp) || exp <= Date.now()) return 'free';
+  }
+  return user.plan;
+}
+
 export function toPublicAccount(user: StoredAccount): PublicAccount {
   ensureOwnerEntitlement(user);
-  const isOwner = isOwnerAccountEmail(user.email);
-  const policy = getPlanPolicy(user.plan);
+  const isOwner = user.emailVerified === true && user.isAdmin === true;
+  const effPlan = effectivePlan(user);
+  const policy = getPlanPolicy(effPlan);
   const monthKey = currentMonthKey();
   const dayKey = currentDayKey();
   const targetMap =
@@ -258,11 +291,14 @@ export function toPublicAccount(user: StoredAccount): PublicAccount {
     paddleCustomerId: user.paddleCustomerId ?? null,
     paddleSubscriptionId: user.paddleSubscriptionId ?? null,
     isOwner,
+    emailVerified: user.emailVerified === true,
+    isAdmin: user.isAdmin === true,
+    planExpiresAt: user.planExpiresAt ?? null,
     name: user.name,
     email: user.email,
     avatarUrl: user.avatarUrl,
     authProvider: user.authProvider || 'email',
-    plan: user.plan,
+    plan: effPlan,
     dailyScansUsed: user.dailyScanDate === dayKey ? user.dailyScansUsed : 0,
     dailyScanLimit: policy.dailySafetyScanCap,
     scanQuotaPeriod: 'month',
@@ -299,16 +335,16 @@ function verifyPassword(password: string, stored: string): boolean {
   }
 }
 
-export function signSessionToken(userId: string): string {
+export function signSessionToken(userId: string, sessionVersion = 0): string {
   const payload = Buffer.from(
-    JSON.stringify({ uid: userId, exp: Date.now() + SESSION_TTL_MS }),
+    JSON.stringify({ uid: userId, sv: sessionVersion, exp: Date.now() + SESSION_TTL_MS }),
     'utf8'
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_KEY).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifySessionToken(token: string | undefined): string | null {
+export function verifySessionTokenFull(token: string | undefined): { uid: string; sv: number } | null {
   if (!token || typeof token !== 'string') return null;
   const dotIdx = token.indexOf('.');
   if (dotIdx <= 0) return null;
@@ -329,10 +365,14 @@ export function verifySessionToken(token: string | undefined): string | null {
     if (parsed.exp < Date.now()) {
       return null;
     }
-    return parsed.uid;
+    return { uid: parsed.uid, sv: typeof parsed.sv === 'number' ? parsed.sv : 0 };
   } catch {
     return null;
   }
+}
+
+export function verifySessionToken(token: string | undefined): string | null {
+  return verifySessionTokenFull(token)?.uid ?? null;
 }
 
 export function parseCookieHeader(cookieHeader: string | undefined, name: string): string | undefined {
@@ -377,9 +417,9 @@ export function registerAccount(
     name,
     email,
     passwordHash: hashPassword(password),
-    plan: isOwnerAccountEmail(email) ? 'agency' : 'free',
-    billingStatus: isOwnerAccountEmail(email) ? 'active' : undefined,
-    billingCycle: isOwnerAccountEmail(email) ? 'annual' : undefined,
+    plan: 'free',
+    emailVerified: false,
+    isAdmin: false,
     dailyScansUsed: 0,
     dailyScanDate: currentDayKey(),
     monthlyPeriodKey: currentMonthKey(),
@@ -679,14 +719,8 @@ export function getSavedScanReport(userId: string, scanId: string): unknown | nu
     }
   }
 
-  // Fallback: build instant rich report from stored metrics and cache it
-  const fallback = buildFallbackReport(entry);
-  try {
-    fs.writeFileSync(reportFile, JSON.stringify(fallback), { encoding: 'utf8', mode: 0o600 });
-    entry.hasReport = true;
-    writeDb(db);
-  } catch {}
-  return fallback;
+  // No saved snapshot: honest not-found, never invented findings.
+  return null;
 }
 
 export function recordUserScan(
@@ -750,7 +784,7 @@ export function getAccountPlanById(userId: string | null): AccountPlan {
   if (ensureOwnerEntitlement(user)) {
     writeDb(db);
   }
-  return user.plan || 'free';
+  return effectivePlan(user);
 }
 
 function evaluateAndConsumeBucket(
@@ -792,7 +826,7 @@ function evaluateAndConsumeBucket(
       ? 'Upgrade to Pro Security ($15/mo for 15 apps + Unlimited Re-scans)'
       : policy.id === 'pro'
       ? 'Upgrade to Team & Agency ($79/mo for 60 client apps + Unlimited Re-scans)'
-      : 'Wait for next monthly reset or contact checkmyapk.com@gmail.com for enterprise slots';
+      : 'Wait for next monthly reset or contact support@checkmyapk.com for enterprise slots';
 
     return {
       allowed: false,
@@ -850,10 +884,10 @@ export function consumeScanTargetQuota(opts: {
     const user = db.users.find((u) => u.id === opts.userId);
     if (user) {
       ensureOwnerEntitlement(user);
-      const policy = getPlanPolicy(user.plan);
+      const policy = getPlanPolicy(effectivePlan(user));
 
       // Owner account gets unlimited scans & re-scans without quota blocks
-      if (isOwnerAccountEmail(user.email)) {
+      if (user.emailVerified === true && user.isAdmin === true) {
         normalizeUserQuota(user);
         const targets = user.monthlyTargetCounts || (user.monthlyTargetCounts = {});
         const existingCount = targets[targetKey] || 0;
@@ -872,7 +906,7 @@ export function consumeScanTargetQuota(opts: {
 
       const result = evaluateAndConsumeBucket(user, policy, targetKey, false);
       writeDb(db);
-      return { ...result, plan: user.plan };
+      return { ...result, plan: effectivePlan(user) };
     }
   }
 
@@ -901,7 +935,7 @@ export function updateAccountPlan(userId: string, plan: AccountPlan): PublicAcco
   const user = db.users.find((u) => u.id === userId);
   if (!user) return null;
   user.plan = plan;
-  if (isOwnerAccountEmail(user.email)) {
+  if (user.emailVerified === true && user.isAdmin === true) {
     user.ownerPlanOverridden = plan !== 'agency';
     user.billingStatus = 'active';
     user.billingCycle = user.billingCycle || 'annual';
@@ -1028,6 +1062,7 @@ export function upsertGoogleAccount(profile: {
     ensureOwnerEntitlement(user);
     if (profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
     if (!user.authProvider) user.authProvider = 'google';
+    user.emailVerified = true; // Firebase token already required email_verified
     writeDb(db);
     return toPublicAccount(user);
   }
@@ -1039,9 +1074,9 @@ export function upsertGoogleAccount(profile: {
     passwordHash: 'google-oauth',
     avatarUrl: profile.avatarUrl,
     authProvider: 'google',
-    plan: isOwnerAccountEmail(email) ? 'agency' : 'free',
-    billingStatus: isOwnerAccountEmail(email) ? 'active' : undefined,
-    billingCycle: isOwnerAccountEmail(email) ? 'annual' : undefined,
+    plan: 'free',
+    emailVerified: true,
+    isAdmin: false,
     dailyScansUsed: 0,
     dailyScanDate: currentDayKey(),
     monthlyPeriodKey: currentMonthKey(),
@@ -1201,6 +1236,7 @@ export function updateAccountBilling(
     dodoSubscriptionId?: string | null;
     paddleCustomerId?: string | null;
     paddleSubscriptionId?: string | null;
+    planExpiresAt?: string | null;
   }
 ): PublicAccount | null {
   const db = readDb();
@@ -1228,6 +1264,9 @@ export function updateAccountBilling(
   if (patch.paddleSubscriptionId !== undefined) {
     user.paddleSubscriptionId = patch.paddleSubscriptionId;
   }
+  if (patch.planExpiresAt !== undefined) {
+    user.planExpiresAt = patch.planExpiresAt;
+  }
 
   normalizeUserQuota(user);
   writeDb(db);
@@ -1237,3 +1276,67 @@ export function updateAccountBilling(
 
 
 
+
+
+// ---- Email verification + password reset (hashed, single-use, expiring tokens) ----
+function makeToken(): { raw: string; hash: string } {
+  const raw = crypto.randomBytes(32).toString('base64url');
+  return { raw, hash: crypto.createHash('sha256').update(raw).digest('hex') };
+}
+function tokenMatches(raw: string, hash?: string | null): boolean {
+  if (!raw || !hash) return false;
+  const a = Buffer.from(crypto.createHash('sha256').update(raw).digest('hex'));
+  const b = Buffer.from(hash);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+export function createEmailVerifyToken(userId: string): { email: string; token: string } | null {
+  const db = readDb(); const user = db.users.find((u) => u.id === userId);
+  if (!user || user.emailVerified) return null;
+  const t = makeToken();
+  user.emailVerifyTokenHash = t.hash;
+  user.emailVerifyExpiresAt = new Date(Date.now() + 24 * 3600e3).toISOString();
+  writeDb(db); return { email: user.email, token: t.raw };
+}
+export function createEmailVerifyTokenByEmail(emailRaw: string): { email: string; token: string } | null {
+  const email = String(emailRaw || '').trim().toLowerCase();
+  const db = readDb(); const user = db.users.find((u) => u.email === email);
+  if (!user || user.emailVerified) return null;
+  const t = makeToken();
+  user.emailVerifyTokenHash = t.hash;
+  user.emailVerifyExpiresAt = new Date(Date.now() + 24 * 3600e3).toISOString();
+  writeDb(db); return { email: user.email, token: t.raw };
+}
+export function verifyEmailToken(raw: string): boolean {
+  const db = readDb();
+  const user = db.users.find((u) => tokenMatches(raw, u.emailVerifyTokenHash));
+  if (!user || !user.emailVerifyExpiresAt || Date.parse(user.emailVerifyExpiresAt) <= Date.now()) return false;
+  user.emailVerified = true;
+  user.emailVerifyTokenHash = null; user.emailVerifyExpiresAt = null;
+  writeDb(db); return true;
+}
+export function createPasswordResetToken(emailRaw: string): { email: string; token: string } | null {
+  const email = String(emailRaw || '').trim().toLowerCase();
+  const db = readDb(); const user = db.users.find((u) => u.email === email);
+  if (!user || user.passwordHash === 'google-oauth') return null;
+  const t = makeToken();
+  user.passwordResetTokenHash = t.hash;
+  user.passwordResetExpiresAt = new Date(Date.now() + 3600e3).toISOString();
+  writeDb(db); return { email: user.email, token: t.raw };
+}
+export function resetPasswordWithToken(raw: string, newPassword: string): { ok: boolean; error?: string } {
+  if (!newPassword || newPassword.length < 8 || newPassword.length > 128)
+    return { ok: false, error: 'Password must be at least 8 characters.' };
+  const db = readDb();
+  const user = db.users.find((u) => tokenMatches(raw, u.passwordResetTokenHash));
+  if (!user || !user.passwordResetExpiresAt || Date.parse(user.passwordResetExpiresAt) <= Date.now())
+    return { ok: false, error: 'Reset link is invalid or expired. Request a new one.' };
+  user.passwordHash = hashPassword(newPassword);
+  user.passwordResetTokenHash = null; user.passwordResetExpiresAt = null;
+  user.sessionVersion = (user.sessionVersion || 0) + 1; // log out old sessions
+  user.apiToken = `cma_live_${crypto.randomBytes(18).toString('hex')}`;
+  writeDb(db); return { ok: true };
+}
+export function getSessionVersion(userId: string): number | null {
+  const db = readDb(); const user = db.users.find((u) => u.id === userId);
+  return user ? (user.sessionVersion || 0) : null;
+}
