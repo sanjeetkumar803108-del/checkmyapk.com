@@ -304,4 +304,164 @@ export const GUIDE_BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
+  {
+    slug: "owasp-masvs-checklist-simple-guide",
+    title: "OWASP MASVS Checklist Explained in Simple Words",
+    metaTitle: "OWASP MASVS Checklist in Simple Words | CheckMyAPK",
+    metaDescription: "OWASP MASVS is the standard checklist for Android app security. Here are its 8 categories in simple words, with one example flaw and a free way to check each.",
+    category: "Android APK",
+    owaspRef: "OWASP MASVS v2",
+    publishedAt: "2026-12-24",
+    readTime: "5 min read",
+    keywords: ["owasp masvs checklist", "android app security checklist"],
+    excerpt: "OWASP MASVS is the checklist security teams use to judge whether a mobile app is built safely. There are eight categories, and each one maps to a real way apps get hacked.",
+    summaryPoints: ["MASVS has eight categories: storage, crypto, auth, network, platform, code, resilience and privacy.", "Each category maps to a real flaw, like plain-text tokens, hardcoded keys or a debuggable release build.", "Scan the exact APK you plan to ship and fix the critical findings first."],
+    sections: [
+      {
+        heading: "The eight MASVS categories in simple words",
+        body: ["OWASP MASVS (Mobile Application Security Verification Standard) is the checklist security teams use to judge whether a mobile app is built safely. If a client, employer or investor asks for a \"MASVS audit\", they mean your app should pass these categories. There are eight of them, and each one maps to a real way apps get hacked.", "1. Storage — Sensitive data must not sit in plain text on the phone. Example flaw: login tokens saved in plain SharedPreferences, readable by any app on a rooted device. Use storage backed by the Android Keystore.", "2. Crypto — Encryption must use strong, standard algorithms with keys kept in the Keystore. Example flaw: a hardcoded encryption key inside the APK, which anyone can extract and use to decrypt your data.", "3. Auth — Login and session handling must happen on your server, not only inside the app. Example flaw: the app decides \"this user is premium\" locally, so editing the app unlocks paid features.", "4. Network — All traffic must use HTTPS with proper certificate validation. Example flaw: a TrustAll certificate manager copied from a tutorial, which silently lets anyone on the Wi-Fi read your users' data."],
+      },
+      {
+        heading: "Platform, code, resilience and privacy",
+        body: ["5. Platform — Android features must be used safely: exported components, WebViews, deep links and permissions. Example flaw: an exported activity that opens private screens for any other app that asks.", "6. Code — The shipped build must be a clean release build. Example flaw: a debuggable APK on the Play Store, or test server URLs left in the production build.", "7. Resilience — The app should resist tampering and reverse engineering in proportion to its risk. Example flaw: no obfuscation, so your API endpoints and logic are readable in minutes. Banking apps need much more here than a notes app.", "8. Privacy — The app must only collect data it needs, and say so honestly. Example flaw: an analytics SDK collecting location while your Play Data Safety form says no data is collected.", "You do not need to memorise the standard. Scan the exact APK you plan to ship, read the findings category by category, and fix the critical ones first. CheckMyAPK maps its APK and backend checks to OWASP MASVS v2 and gives a copy-paste fix for each finding, so the checklist turns into a to-do list. Your first app or website scan is free."],
+      },
+    ],
+    codeDiff: {
+      filename: "TokenStore.kt",
+      language: "kotlin",
+      before: "prefs.edit().putString(\"token\", token).apply() // plain text",
+      after: "// Store tokens in Keystore-backed encrypted storage",
+      verifyCommand: "grep -rn \"putString(\\\"token\\\"\" app/src/main",
+    },
+    faqs: [
+      {
+        q: "Does passing MASVS mean my app cannot be hacked?",
+        a: "No standard can promise that. MASVS is a baseline: it removes the common, known flaws attackers try first.",
+      },
+      {
+        q: "Do I need MASVS for a small indie app?",
+        a: "Yes, the basics apply at every size. Leaked keys and open databases hurt small apps the most, because there is no security team to catch them.",
+      },
+    ],
+  },
+  {
+    slug: "debug-build-vs-release-build-android",
+    title: "Debug Build vs Release Build: Why Your Play Store APK Must Not Be Debuggable",
+    metaTitle: "Debug vs Release Build: Debuggable APK Risk | CheckMyAPK",
+    metaDescription: "A debug build lets anyone inspect and modify your app while it runs. Here is how debug and release builds differ, and how to check your APK before uploading.",
+    category: "Play Store Compliance",
+    owaspRef: "OWASP MASVS-CODE",
+    publishedAt: "2026-12-24",
+    readTime: "4 min read",
+    keywords: ["android debuggable true", "debug build vs release build"],
+    excerpt: "A debug build is made for development: debuggable, signed with a shared debug key, full of logging. A release build is made for users and must never be debuggable.",
+    summaryPoints: ["Debuggable builds let anyone attach a debugger and bypass login or payment checks.", "Always ship the release variant, signed with your private release key, with R8 shrinking on.", "Scan the exact file you will upload, not an earlier build."],
+    sections: [
+      {
+        heading: "Why debuggable is dangerous",
+        body: ["A debug build is made for development: it is debuggable, signed with a shared debug key, and full of logging. A release build is made for users: it is not debuggable, signed with your private release key, and optimised. Uploading anything close to a debug build to Google Play exposes your app and your users.", "Why debuggable is dangerous: when android:debuggable is true, anyone with the phone and a USB cable — or malware on the device — can attach a debugger, read memory, change values while the app runs, and bypass login or payment checks. It also usually comes with verbose logs that leak tokens and personal data, and test endpoints that were never meant for the public."],
+      },
+      {
+        heading: "How to check your build before uploading",
+        body: ["1. Confirm you built the release variant, not debug. In Android Studio that is the Build Variants panel; in Gradle it is assembleRelease or bundleRelease.", "2. Check the manifest of the final file: android:debuggable must be absent or false, and android:usesCleartextTraffic should be false.", "3. Confirm the signing certificate is your release key, the same one as your previous uploads.", "4. Turn on code shrinking and obfuscation (R8) for release, and test the release build itself — some bugs only appear after shrinking.", "5. Remove test server URLs, demo accounts and leftover logging of sensitive data.", "The safest habit is to scan the exact file you will upload, not an earlier build. A free APK security checker flags debuggable builds, cleartext traffic, leaked keys and risky permissions in seconds. CheckMyAPK gives you the fix for each finding, and your first app or website scan is free."],
+      },
+    ],
+    codeDiff: {
+      filename: "AndroidManifest.xml",
+      language: "xml",
+      before: "<application android:debuggable=\"true\">",
+      after: "<application android:debuggable=\"false\" android:usesCleartextTraffic=\"false\">",
+      verifyCommand: "aapt2 dump xmltree app-release.apk AndroidManifest.xml | grep -i debuggable",
+    },
+    faqs: [
+      {
+        q: "Google Play rejected my upload saying the APK is debuggable. What now?",
+        a: "Build the release variant (or an Android App Bundle), sign it with your release key, and upload that file instead.",
+      },
+      {
+        q: "Can I keep debuggable true for my own testing on Play?",
+        a: "No. Use internal testing tracks with a proper release build; never ship a debuggable build to any track users can install.",
+      },
+    ],
+  },
+  {
+    slug: "website-security-headers-cors-guide",
+    title: "Website Security Headers and CORS: A Simple Guide for Indie SaaS Founders",
+    metaTitle: "Website Security Headers & CORS Guide | CheckMyAPK",
+    metaDescription: "CSP, HSTS, X-Frame-Options and CORS decide whether browsers protect your users or expose them. A plain-words guide with fix snippets for indie founders.",
+    category: "Web & API",
+    owaspRef: "OWASP ASVS",
+    publishedAt: "2026-12-24",
+    readTime: "5 min read",
+    keywords: ["website security headers check", "cors security check", "free website vulnerability scanner"],
+    excerpt: "Security headers tell the browser how to protect your users. If they are missing, the browser falls back to permissive defaults — and attackers know it.",
+    summaryPoints: ["CSP, HSTS, frame protection, nosniff, referrer policy and cookie flags are the headers that matter most.", "Never reflect any CORS origin back with credentials allowed.", "Fix one header at a time and re-check, because a strict CSP can break your own pages."],
+    sections: [
+      {
+        heading: "The headers that matter most",
+        body: ["Security headers are instructions your server sends with every page, telling the browser how to protect your users. If they are missing, the browser falls back to permissive defaults — and attackers know it. These are the ones that matter most for an indie SaaS launch.", "Content-Security-Policy (CSP) — Controls which scripts, styles and frames may load on your pages. A strict CSP is your strongest defence against cross-site scripting (XSS), because injected scripts simply will not run.", "Strict-Transport-Security (HSTS) — Forces browsers to use HTTPS for your site, even if a user types the plain HTTP address. It closes the downgrade attack on public Wi-Fi.", "X-Frame-Options / frame-ancestors — Stops other sites from embedding your pages in a frame, which is how clickjacking tricks users into clicking invisible buttons.", "X-Content-Type-Options: nosniff — Stops browsers from guessing file types, so an uploaded image cannot be treated as a script.", "Referrer-Policy — Limits how much of your URL leaks to other sites when users click outgoing links. URLs often contain tokens and IDs.", "Cookie flags — Session cookies should be HttpOnly (JavaScript cannot read them), Secure (HTTPS only) and SameSite=Lax or Strict (limits cross-site sending)."],
+      },
+      {
+        heading: "CORS and a safe starting point",
+        body: ["CORS (Cross-Origin Resource Sharing) decides which other websites may call your API from a browser. The dangerous mistake is reflecting any origin back with credentials allowed — effectively telling browsers \"every site may read my users' data\". Allow only your own domains, and never combine Access-Control-Allow-Origin: * with credentials.", "Example starting point (adjust to your stack, then test): Content-Security-Policy: default-src 'self'; Strict-Transport-Security: max-age=31536000; includeSubDomains; X-Frame-Options: DENY; X-Content-Type-Options: nosniff; Referrer-Policy: strict-origin-when-cross-origin.", "Headers are easy to get subtly wrong, and a CSP that is too strict breaks your own pages. Scan your live site, fix one header at a time, and re-check. CheckMyAPK audits your website and backend together — headers, cookies, CORS and exposed secrets — with copy-paste fixes for your framework. Your first app or website scan is free."],
+      },
+    ],
+    codeDiff: {
+      filename: "server headers",
+      language: "http",
+      before: "Access-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true",
+      after: "Content-Security-Policy: default-src 'self'\nStrict-Transport-Security: max-age=31536000; includeSubDomains\nX-Frame-Options: DENY\nX-Content-Type-Options: nosniff\nReferrer-Policy: strict-origin-when-cross-origin",
+      verifyCommand: "curl -sI https://your-site.com | grep -iE \"content-security|strict-transport|x-frame\"",
+    },
+    faqs: [
+      {
+        q: "My site already uses HTTPS. Do I still need HSTS?",
+        a: "Yes. HTTPS protects the connection once it starts; HSTS stops the browser from ever trying the insecure version first.",
+      },
+      {
+        q: "Will a strict CSP break my analytics and chat widgets?",
+        a: "It can, until you allow their domains explicitly. That is the point: you list exactly who may run code on your pages.",
+      },
+    ],
+  },
+  {
+    slug: "mobsf-vs-online-apk-scanner",
+    title: "MobSF vs Online APK Scanners: Which Should a Solo Developer Use?",
+    metaTitle: "MobSF vs Online APK Scanner Compared | CheckMyAPK",
+    metaDescription: "MobSF is powerful but you must install and host it yourself. Online APK scanners need zero setup. An honest comparison for solo and indie developers.",
+    category: "Android APK",
+    owaspRef: "OWASP MASVS",
+    publishedAt: "2026-12-24",
+    readTime: "5 min read",
+    keywords: ["mobsf alternative", "online apk scanner", "apk analyzer online"],
+    excerpt: "MobSF is a respected open-source analysis tool you host yourself. Online APK scanners run the checks for you in the browser. The right choice depends on your time and how much guidance you want.",
+    summaryPoints: ["MobSF goes deepest and keeps your APK on your machine, but you install, host and maintain it.", "Online scanners need zero setup and pair findings with copy-paste fixes, including the backend.", "Many developers use both: online scan for every release, MobSF to dig deeper."],
+    sections: [
+      {
+        heading: "Setup, depth and fix guidance",
+        body: ["MobSF (Mobile Security Framework) is a respected open-source tool for analysing Android and iOS apps. Online APK scanners run the checks for you in the browser. Both can find leaked keys, debug builds and risky permissions — the right choice depends on your time, your machine and how much guidance you want after the scan.", "Setup. MobSF must be installed and hosted by you, usually with Docker, and kept updated. That is fine if you already run servers, and heavy if you just want one answer before a release. An online scanner needs no install: upload the APK, get the report.", "Depth. MobSF goes deep: static analysis, dynamic analysis on an emulator or device, and detailed component views. Security researchers love it for that. Online scanners focus on the flaws that hurt indie apps most — secrets, build hygiene, exported components, trackers, and the backend behind the app — and explain each one in plain words.", "Fix guidance. MobSF tells you what it found; turning findings into code changes is on you. CheckMyAPK pairs each finding with a copy-paste fix for your framework, and checks your website and API surface in the same report, because most real breaches live in the backend, not the APK."],
+      },
+      {
+        heading: "Privacy, cost and the honest summary",
+        body: ["Privacy. With MobSF, your APK never leaves your machine — the strongest privacy story, and the right choice for client work under strict contracts. With an online scanner, you upload the file to a server, so check what the service says about storage and deletion before uploading anything sensitive.", "Cost. MobSF is free and open source; your cost is setup and maintenance time. Online scanners usually offer a free first scan — CheckMyAPK's free tier covers 1 app or website — with paid plans for repeated scans.", "Honest summary: if you are a security professional or must keep files on your own machine, run MobSF. If you are a solo developer who wants a clear, fix-first report before shipping — including the backend your app talks to — an online scanner gets you there in minutes. Many developers use both: online scan for every release, MobSF when they need to dig deeper."],
+      },
+    ],
+    codeDiff: {
+      filename: "release checklist",
+      language: "bash",
+      before: "# Ship first, check security later",
+      after: "# Scan the exact release APK + backend before every upload",
+      verifyCommand: "ls -lh app-release.apk",
+    },
+    faqs: [
+      {
+        q: "Is MobSF free?",
+        a: "Yes, it is open source. You pay with your own time and hosting instead of money.",
+      },
+      {
+        q: "Can an online scanner replace a full security audit?",
+        a: "No. It catches the common, known flaws fast, which is the right baseline before release — not a guarantee and not a substitute for a professional audit of a high-risk app.",
+      },
+    ],
+  },
 ];
