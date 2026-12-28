@@ -1134,7 +1134,9 @@ app.post('/api/scan', async (req, res) => {
   const policy = getPlanPolicy(activePlan);
 
   const startTime = Date.now();
-  const realTimeLogs: Array<{ time: string; msg: string }> = [];
+  const scanDeadlineMs = startTime + 28000; 
+    let scanPartial = false; 
+    const realTimeLogs: Array<{ time: string; msg: string }> = [];
 
   const log = (msg: string) => {
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
@@ -1258,21 +1260,12 @@ app.post('/api/scan', async (req, res) => {
     );
 
     // Step 2: Extract JavaScript bundles (filter external origins via SSRF guard)
-    const rawScriptUrls = extractScriptUrls(html, targetUrl);
+    const rawScriptUrls = extractScriptUrls(html, targetUrl).slice(0, 25);
     const originSafetyCache = new Map<string, boolean>([[parsedUrl.origin, true]]);
-    const scriptUrls: string[] = [];
-    for (const sUrl of rawScriptUrls.slice(0, 25)) {
-      try {
-        const sOrigin = new URL(sUrl).origin;
-        let ok = originSafetyCache.get(sOrigin);
-        if (ok === undefined) {
-          const chk = await validateTargetSafety(sUrl, { isProd: IS_PROD });
-          ok = chk.allowed;
-          originSafetyCache.set(sOrigin, ok);
-        }
-        if (ok) scriptUrls.push(sUrl);
-      } catch { }
-    }
+    const firstUrlByOrigin = new Map<string, string>();
+    for (const sUrl of rawScriptUrls) { try { const sOrigin = new URL(sUrl).origin; if (!originSafetyCache.has(sOrigin) && !firstUrlByOrigin.has(sOrigin)) firstUrlByOrigin.set(sOrigin, sUrl); } catch {} }
+      await Promise.allSettled(Array.from(firstUrlByOrigin.entries()).map(async ([sOrigin, sUrl]) => { const chk = await Promise.race([validateTargetSafety(sUrl, { isProd: IS_PROD }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))]); originSafetyCache.set(sOrigin, Boolean(chk?.allowed)); }));
+        const scriptUrls: string[] = rawScriptUrls.filter((sUrl) => { try { return originSafetyCache.get(new URL(sUrl).origin) === true; } catch { return false; } });
     log(`Discovered ${scriptUrls.length} safe JavaScript bundles & module chunks to audit`);
 
     // Step 3: Run key hunter, sensitive artifact checks (.env/.git/.js.map), headers & rate-limit probes
@@ -1333,7 +1326,7 @@ app.post('/api/scan', async (req, res) => {
     log(`Querying Google OSV.dev CVE database & auditing Cloud Storage (S3/GCS/Azure) bucket ACLs...`);
 
     const npmPackages = extractNpmVersionsFromWebAssets(html, keyResult.collectedScripts);
-    const [dbFindings, webDeepResult, networkPostureResult, cloudResult, osvResult] = await Promise.all([
+    const deepProbes = Promise.all([
       probeDatabaseSecurity(html, keyResult.collectedScriptContent),
       runWebDeepAudit({
         targetUrl,
@@ -1354,7 +1347,10 @@ app.post('/api/scan', async (req, res) => {
       queryOsvCveDatabase(npmPackages, { isApk: false })
     ]);
 
-    const detectedTech = detectTechnologies(`${html}\n${keyResult.collectedScriptContent.slice(0, 120000)}`, headers);
+    const deepResult = await Promise.race([deepProbes, new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.max(0, scanDeadlineMs - Date.now())))]); 
+        if (!deepResult) scanPartial = true; 
+        const [dbFindings, webDeepResult, networkPostureResult, cloudResult, osvResult] = deepResult ?? [[], { findings: [], surface: { discoveredRoutes: [], apiEndpoints: [], domSinks: [], jwtAudits: [] } }, { findings: [], posture: { corsReflection: 'none', tlsProtocol: null, dmarcPolicy: null, missingSriCount: 0 } }, { findings: [], probedBuckets: [] }, { findings: [], vulnerableDependencies: [], inspectedDependenciesCount: 0 }] as any; 
+        const detectedTech = detectTechnologies(`${html}\n${keyResult.collectedScriptContent.slice(0, 120000)}`, headers);
     log(`Fingerprinted technologies: ${detectedTech.join(', ') || 'Standard Web Stack'}`);
     log(
       `Deep Web Surface: ${webDeepResult.surface.discoveredRoutes.length} routes, ` +
@@ -1451,7 +1447,8 @@ app.post('/api/scan', async (req, res) => {
     // Attach deep telemetry
     const enrichedResponse = {
       ...finalReport,
-      isGuestScan: !isAuthenticated,
+      isGuestScan: !isAuthenticated, 
+        partial: scanPartial,
       guestScansRemaining,
       attackChains,
       webDeepSurface: webDeepResult.surface,
